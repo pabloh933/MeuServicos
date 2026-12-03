@@ -1,0 +1,35 @@
+name: Publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir o config.js
+        run: |
+          if ! grep -Eq "apiKey: *['\"]AIza[A-Za-z0-9_-]{35}['\"]" app/config.js || ! grep -Eq "projectId: *['\"][a-z0-9-]{6,30}['\"]" app/config.js; then
+            echo "::error::Preencha apiKey e projectId em app/config.js com os valores do Firebase."
+            exit 1
+          fi
+      - name: Marcar a versao
+        run: |
+          sed -i "s/const VERSION = '[^']*'/const VERSION = 'ms-${GITHUB_SHA::10}'/" app/sw.js
+          grep -q "ms-${GITHUB_SHA::10}" app/sw.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - id: pages
+        uses: actions/deploy-pages@v4
