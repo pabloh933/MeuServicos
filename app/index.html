@@ -199,7 +199,6 @@ dialog{border:0;padding:0;color:var(--ink);background:var(--panel)}dialog::backd
 @media(prefers-reduced-motion:no-preference){.cloudbt[data-s=go] svg{animation:cl 1.2s ease-in-out infinite alternate}@keyframes cl{to{opacity:.35}}}
 #view.doc{background:#fff;width:min(800px,96vw);height:92dvh;padding:0}#view.doc[open]{display:flex;flex-direction:column}#view.doc iframe{flex:1;border:0;background:#fff;width:100%}#view.doc .row{padding:12px;background:var(--panel);justify-content:flex-end;display:flex;gap:8px}#view.doc .btn{position:static}
 .other{position:fixed;inset:0;z-index:99;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px}
-.rsel{display:flex;gap:12px;align-items:flex-start;cursor:pointer}.rall{align-items:center;padding-block:9px;background:var(--sunk)}.rchk,.rchk:hover,.rchk:focus{flex:none;width:20px;min-height:0;height:20px;padding:0;margin:1px 0 0;border:0;border-radius:6px;background:none;box-shadow:none;accent-color:var(--blue);cursor:pointer}.rchk:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.selbar{background:var(--sunk);position:sticky;bottom:0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -489,7 +488,7 @@ function openCmd(){
 
 /* ========== Navegação ========== */
 const TABS={painel:['Painel','home'],agenda:['Agenda','cal'],os:['Fila de OS','queue'],clientes:['Clientes','users'],orc:['Orçamentos','doc'],fin:['Financeiro','cash']};
-let tab='painel',day=today(),month=today().slice(0,7),calMonth=month,clientSearch='',osSearch='',osFilter='open',qFilter='open',recvSel=new Set();
+let tab='painel',day=today(),month=today().slice(0,7),calMonth=month,clientSearch='',osSearch='',osFilter='open',qFilter='open';
 function render(){
  const cnt={os:S.appts.filter(a=>isOpen(a)&&(status(a)!=='pending'||a.date<today())).length,fin:latePays().length,orc:quietQuotes().length};
  $('#nav').innerHTML=Object.entries(TABS).map(([k,[t,i]])=>`<button type="button" ${k===tab?'aria-current="page"':''} onclick="navTo('${k}')" aria-label="${t}" title="${t}">${k===tab?'<i class="pill"></i>':''}${ico(i)}<span>${t}</span>${cnt[k]?`<span class="cnt" title="Precisa de atenção">${cnt[k]}</span>`:''}</button>`).join('');
@@ -576,40 +575,12 @@ function vFin(){
  return page('Financeiro','Entradas, gastos e valores a receber',newBtn('Novo lançamento'))+`<div class="kpi"><div class="big"><small>Saldo geral, todos os meses</small><b class="${tot<0?'red':''}">${brl(tot)}</b></div><div><small>Total de entradas</small><b>${brl(ks.reduce((n,k)=>n+m[k].i,0))}</b></div><div><small>Total de gastos</small><b>${brl(ks.reduce((n,k)=>n+m[k].o,0))}</b></div></div>${recvHTML()}
  <section class="panel"><header>${ibtn('Mês anterior','shiftMonth(-1)','left')}<h2>${fmonth(month)}</h2>${ibtn('Próximo mês','shiftMonth(1)','right')}</header><div class="kpi" ><div><small>Entradas</small><b>${brl(cur.i)}</b></div><div><small>Gastos</small><b>${brl(cur.o)}</b></div><div><small>Saldo do mês</small><b class="${bal<0?'red':'green'}">${brl(bal)}</b></div><div><small>Serviços concluídos</small><b>${done.length}</b></div><div><small>Ticket médio</small><b>${brl(paid.length?sum(paid)/paid.length:0)}</b></div></div>${list.length?`<div class="tw"><table class="rs"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead><tbody>${list.map(f=>{const al=f.apptId&&f.type==='out'?apptLabel(f.apptId):'';return `<tr><td class="n mute">${dbr(f.date)}</td><td class="full">${esc(f.desc)}${al?`<div class="small mute">${esc(al)}</div>`:''}</td><td class="mute">${esc(f.cat||(f.type==='in'?'Entrada':'Gasto'))}</td><td class="num ${f.type==='in'?'green':'red'}">${f.type==='in'?'+':'−'} ${brl(f.value)}</td><td>${ibtn('Excluir lançamento',`delFin('${f.id}')`,'trash')}</td></tr>`}).join('')}</tbody></table></div>`:empty('Nenhum lançamento neste mês.')}</section>${reportHTML(m,ks)}`;
 }
-function recvRows(){
- const rows=[];
- S.fin.filter(f=>f.pend&&pendValid(f)).forEach(f=>rows.push({k:'f'+f.id,f:f.id,a:byId(S.appts,f.apptId),d:f.date,v:Number(f.value),r:`receive('${f.id}')`,w:`chargeFin('${f.id}')`,late:daysBetween(f.date,today())}));
- S.appts.filter(a=>status(a)==='done').forEach(a=>{const v=cents(restOf(a)-sum(pendOf(a.id)));if(v>0.005)rows.push({k:'a'+a.id,a,d:'',v,r:`formReceive('${a.id}')`,w:`chargeAppt('${a.id}')`,late:0})});
- return rows.sort((x,y)=>(x.d||'9').localeCompare(y.d||'9'));
-}
 function recvHTML(){
- const rows=recvRows();
- if(!rows.length){recvSel.clear();return''}
- [...recvSel].forEach(k=>{if(!rows.some(r=>r.k===k))recvSel.delete(k)});
- const on=rows.filter(r=>recvSel.has(r.k)),t=cents(sum(on,'v'));
- return `<section class="panel" id="recv"><header><h2>A receber</h2><b class="n" style="font-size:18px">${brl(sum(rows,'v'))}</b></header><label class="li rsel rall"><input type="checkbox" class="rchk" id="recvAll" onchange="recvAll(this.checked)" aria-label="Selecionar todas as contas" ${on.length&&on.length===rows.length?'checked':''}><span class="small mute">Selecionar todas</span></label>${rows.map(r=>`<div class="li wrap"><label class="grow rsel"><input type="checkbox" class="rchk" data-k="${r.k}" data-v="${r.v}" onchange="recvTog(this)" aria-label="Selecionar ${esc(cname(r.a.clientId))}" ${recvSel.has(r.k)?'checked':''}><div><b>${esc(cname(r.a.clientId))}</b><div class="small mute">${esc(r.a.service)} · ${r.d?'vence '+dbr(r.d):'sem data marcada'}</div>${r.late>0?chip('Atrasado há '+plural(r.late,'dia','dias'),'red'):''}</div></label><b class="n">${brl(r.v)}</b><div class="row">${hasPhone(client(r.a.clientId))?sbtn('Cobrar',r.w,'msg'):''}${sbtn('Receber',r.r,'check','pri')}</div></div>`).join('')}<div class="li wrap selbar" id="recvBar" ${on.length?'':'hidden'}><div class="grow"><small class="mute" id="recvN">${plural(on.length,'selecionada','selecionadas')}</small><div><b class="n" id="recvT" style="font-size:20px">${brl(t)}</b></div></div><div class="row">${sbtn('Limpar','recvAll(false)')}${sbtn('Marcar como pago','recvPay()','check','pri')}</div></div></section>`;
-}
-// Seleção de contas a receber: atualiza só a soma e as caixas, sem redesenhar a tela.
-function recvPaint(){
- const bx=[...document.querySelectorAll('#recv input[data-k]')],on=bx.filter(b=>b.checked),t=cents(on.reduce((n,b)=>n+Number(b.dataset.v),0));
- const all=$('#recvAll');if(all){all.checked=on.length>0&&on.length===bx.length;all.indeterminate=on.length>0&&on.length<bx.length}
- const bar=$('#recvBar');if(bar){bar.hidden=!on.length;$('#recvN').textContent=plural(on.length,'selecionada','selecionadas');$('#recvT').textContent=brl(t)}
-}
-function recvTog(el){el.checked?recvSel.add(el.dataset.k):recvSel.delete(el.dataset.k);recvPaint()}
-function recvAll(on){document.querySelectorAll('#recv input[data-k]').forEach(b=>{b.checked=on;on?recvSel.add(b.dataset.k):recvSel.delete(b.dataset.k)});recvPaint()}
-async function recvPay(){
- const sel=recvRows().filter(r=>recvSel.has(r.k));
- if(!sel.length){toast('Selecione ao menos uma conta.',true);return}
- const t=cents(sum(sel,'v'));
- if(await ask({title:'Marcar como pago?',text:plural(sel.length,'conta','contas')+' somando '+brl(t)+' serão registradas como recebidas hoje.',ok:'Marcar como pago'})!=='ok')return;
- const un=snapshot(),ids=[...new Set(sel.map(r=>r.a.id))];let n=0,skip=0;
- ids.forEach(trimPend);
- for(const r of sel){
-  if(r.f){const f=byId(S.fin,r.f);if(!f||!S.fin.includes(f)){skip++;continue}if(f.pend){f.due=f.due||f.date;f.pend=false;f.date=today();n++}}
-  else{const a=byId(S.appts,r.a.id);if(!a)continue;const v=cents(restOf(a)-sum(pendOf(a.id)));if(v>0.005){S.fin.push({id:uid(),type:'in',desc:apptLabel(a.id)+' (recebido)',value:v,date:today(),apptId:a.id});n++}}
- }
- ids.forEach(trimPend);recvSel.clear();save();render();
- toast(plural(n,'conta marcada como paga','contas marcadas como pagas')+(skip?'. '+plural(skip,'parcela removida porque o serviço já estava quitado','parcelas removidas porque o serviço já estava quitado'):'.'),0,un);
+ const rows=[];
+ S.fin.filter(f=>f.pend&&pendValid(f)).forEach(f=>rows.push({a:byId(S.appts,f.apptId),d:f.date,v:Number(f.value),r:`receive('${f.id}')`,w:`chargeFin('${f.id}')`,late:daysBetween(f.date,today())}));
+ S.appts.filter(a=>status(a)==='done').forEach(a=>{const v=cents(restOf(a)-sum(pendOf(a.id)));if(v>0.005)rows.push({a,d:'',v,r:`formReceive('${a.id}')`,w:`chargeAppt('${a.id}')`,late:0})});
+ if(!rows.length)return'';rows.sort((x,y)=>(x.d||'9').localeCompare(y.d||'9'));
+ return `<section class="panel"><header><h2>A receber</h2><b class="n" style="font-size:18px">${brl(sum(rows,'v'))}</b></header>${rows.map(r=>`<div class="li wrap"><div class="grow"><b>${esc(cname(r.a.clientId))}</b><div class="small mute">${esc(r.a.service)} · ${r.d?'vence '+dbr(r.d):'sem data marcada'}</div>${r.late>0?chip('Atrasado há '+plural(r.late,'dia','dias'),'red'):''}</div><b class="n">${brl(r.v)}</b><div class="row">${hasPhone(client(r.a.clientId))?sbtn('Cobrar',r.w,'msg'):''}${sbtn('Receber',r.r,'check','pri')}</div></div>`).join('')}</section>`;
 }
 function reportHTML(m,ks){
  if(!ks.length)return'';
