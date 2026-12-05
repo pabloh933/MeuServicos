@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      url: ${{ steps.deploy3.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy1.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Conferir o config.js
@@ -31,5 +31,21 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app
-      - id: pages
+      # O GitHub às vezes demora a listar o arquivo recém-enviado e o deploy falha com
+      # "No artifacts named github-pages". Só o deploy é repetido, nunca o envio.
+      - id: deploy1
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Aguardar para tentar de novo
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 15
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Aguardar para tentar de novo
+        if: steps.deploy2.outcome == 'failure'
+        run: sleep 30
+      - id: deploy3
+        if: steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@v4
