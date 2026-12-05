@@ -773,11 +773,28 @@ function printOS(id){
  const a=byId(S.appts,id),c=client(a.clientId),eq=byId(S.equips,a.equipId),p=(l,v)=>v?`<dt>${l}</dt><dd>${esc(v)}</dd>`:'',sig=(s,l)=>`<div class="s">${s?`<img alt="" src="${esc(s.d)}">${esc(s.name||'')} · ${dbr(s.at)}<br>`:''}${l}</div>`;
  printDoc(osNo(a),`<header><h1>Ordem de serviço ${osNum(a)}</h1><b>${esc(S.meta.biz||'')}</b></header><dl>${p('Cliente',c.name)}${p('Telefone',c.phone)}${p('Endereço',clientAddr(c,1))}${p('Serviço',a.service)}${p('Data',dbr(a.date)+' '+(a.time||''))}${p('Local',MODES[a.mode])}${p('Situação',STATUS[status(a)])}${eq?p('Equipamento',eqName(eq)+(eq.serial?' · Nº de série: '+eq.serial:'')):''}${p('Estado do aparelho',a.condition)}${p('Acessórios',a.accessories)}${a.wipe?p('Apagar dados',a.wipe==='yes'?'Cliente autorizou':'Cliente não autorizou'):''}${p('Problema relatado',a.problem)}${p('Diagnóstico',a.diag)}${p('Solução',a.solution)}${p('Valor',brl(a.value))}${Number(a.warrantyDays)>0?p('Garantia',a.warrantyDays+' dias'+(warrEnd(a)?', até '+dbr(warrEnd(a)):' a partir da conclusão')):''}</dl><div class="g">${sig(a.sigIn,'Cliente, na entrada')}${sig(a.sigOut,'Cliente, na entrega')}</div>`);
 }
+// Valor por extenso, em português ("mil e quinhentos reais").
+function extenso(v){
+ const U=['zero','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'],D=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'],C=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+ const g=n=>{if(n===100)return'cem';const c=Math.floor(n/100),r=n%100,p=[];if(c)p.push(C[c]);if(r){if(r<20)p.push(U[r]);else p.push(D[Math.floor(r/10)]+(r%10?' e '+U[r%10]:''))}return p.join(' e ')};
+ const big=n=>{const a=[[Math.floor(n/1e6),n=>n===1?'um milhão':g(n)+' milhões'],[Math.floor(n%1e6/1e3),n=>n===1?'mil':g(n)+' mil'],[n%1e3,g]].filter(x=>x[0]);let o=a.map(x=>x[1](x[0]));if(o.length<2)return o[0]||'';const l=a[a.length-1][0],last=o.pop();return o.join(' ')+(l<100||l%100===0?' e ':' ')+last};
+ v=Math.round(Math.abs(v)*100);const r=Math.floor(v/100),c=v%100;
+ if(!r&&!c)return'zero real';
+ return (r?big(r)+(r%1e6===0?' de':'')+(r===1?' real':' reais'):'')+(r&&c?' e ':'')+(c?big(c)+(c===1?' centavo':' centavos'):'');
+}
 async function receipt(id){
  const a=byId(S.appts,id);if(!a)return;
  if(!S.meta.biz){const b=await ask({title:'Quem emite o recibo?',text:'Você pode mudar isso depois em Ajustes.',input:'Seu nome ou da empresa',ok:'Continuar'});if(!b)return;S.meta.biz=b;save();render()}
- const c=client(a.clientId),r=recd(id),rest=restOf(a);
- printDoc('Recibo',`<header><h1>Recibo</h1><b>${esc(S.meta.biz)}</b></header><div class="v">${brl(r)}</div><p>Recebi de <b>${esc(c.name||'')}</b> a quantia de <b>${brl(r)}</b> referente a <b>${esc(a.service)}</b> (${osNo(a)}), com data de ${dbr(a.date)}.</p><p>Valor total do serviço: ${brl(a.value)}. ${rest>0.005?'Saldo restante: '+brl(rest)+'.':'Quitado.'}</p><p>Emitido em ${dbr(today())}.</p><div class="g"><div class="s">${esc(S.meta.biz)}</div></div>`);
+ const c=client(a.clientId),r=recd(id),rest=restOf(a),d=issuer(),paid=rest<=0.005,
+  pays=S.fin.filter(f=>f.type==='in'&&!f.pend&&f.apptId===id).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
+ const rows=pays.map((f,k)=>{const pc=/parcela\s+(\d+\/\d+)/i.exec(f.desc||'');return `<tr><td class="n">${k+1}</td><td>${dbr(f.date)}</td><td>${pc?'Parcela '+pc[1]:'Pagamento'}</td><td class="r"><b>${brl(f.value)}</b></td></tr>`}).join('');
+ printDoc('Recibo - '+esc(osNo(a)),`${docHead(d,'RECIBO',[`Emitido em <b>${dbr(today())}</b>`,`Referente à <b>${esc(osNo(a))}</b>`])}
+ <div class="hero"><div><small>VALOR RECEBIDO</small><b>${brl(r)}</b></div><span class="pill ${paid?'ok':'pt'}">${paid?'QUITADO':'PAGAMENTO PARCIAL'}</span></div>
+ <p class="tx">Recebi de <b>${esc(c.name||'')}</b>${c.doc?', CPF/CNPJ '+esc(c.doc):''}, a quantia de <b>${brl(r)}</b> <i>(${esc(extenso(r))})</i>, referente a <b>${esc(a.service||'serviço prestado')}</b> (${esc(osNo(a))}), com data de ${dbr(a.date)}.</p>
+ ${rows?`<table class="tb"><thead><tr><th class="n">Nº</th><th>DATA</th><th>DESCRIÇÃO</th><th class="r">VALOR</th></tr></thead><tbody>${rows}</tbody></table>`:''}
+ <div class="tt"><div><span>Valor do serviço</span><b>${brl(a.value)}</b></div><div><span>Total recebido</span><b>${brl(r)}</b></div><div class="gt ${paid?'ok':''}"><span>${paid?'SALDO':'SALDO RESTANTE'}</span><b>${paid?'Quitado':brl(rest)}</b></div></div>
+ <div class="sg one"><div>${esc(d.biz)}${S.meta.doc?'<br>CPF/CNPJ: '+esc(S.meta.doc):''}</div></div>
+ <p class="nt">Este recibo comprova o recebimento dos valores acima discriminados.</p></div>`,DOC_CSS+RECEIPT_CSS);
 }
 function photos(id){
  const a=byId(S.appts,id),t=(k,l)=>`<h3 style="margin-bottom:10px">${l}</h3><div class="ph-grid">${PH.filter(p=>p.a===id&&p.k===k).map(p=>`<figure><button type="button" onclick="viewPh('${p.id}')" aria-label="Ampliar foto" style="width:100%;height:100%"><img alt="${l}" src="${esc(p.d)}"></button>${ibtn('Excluir foto',`delPh('${p.id}','${id}')`,'trash','sm')}</figure>`).join('')}<label class="add">${ico('cam')}<span class="small">Adicionar</span><input class="sr" type="file" accept="image/*" multiple onchange="addPh(this,'${id}','${k}')"></label></div>`;
@@ -863,19 +880,7 @@ function setLogo(input){
  img.onerror=()=>{URL.revokeObjectURL(u);toast('Não consegui ler essa imagem.',true)};img.src=u;
 }
 function delLogo(){S.meta.logo='';save();formSettings();toast('Logo removido.')}
-// Dados do orçamento, usados no papel (printQuote) e no PDF (pdfQuote).
-function quoteDoc(q){
- const c=client(q.clientId),m=S.meta,disc=qDisc(q);
- return {biz:m.biz||'',who:[m.doc&&'CPF/CNPJ: '+m.doc,m.addr,[m.tel&&'Tel: '+m.tel,m.mail&&'E-mail: '+m.mail].filter(Boolean).join('  ·  ')].filter(Boolean),
-  title:q.title,date:dbr(q.date),valid:q.valid?dbr(q.valid):'',cname:c.name||'',
-  clines:[c.phone,c.email,c.doc&&'CPF/CNPJ: '+c.doc,clientAddr(c,1)].filter(Boolean),
-  items:q.items,sub:qSub(q),disc,discTxt:disc?'- '+brl(disc)+(q.discType==='%'?' ('+String(+q.disc).replace('.',',')+'%)':''):'',total:qTotal(q),note:q.note||''};
-}
-const STRANDS=['#F28C28','#F28C28','#2E9E5B','#2F7DD1','#2F7DD1','#2E9E5B','#8A5A34','#8A5A34'];
-function printQuote(id){
- const q=byId(S.quotes,id);if(!q)return;
- const d=quoteDoc(q),logo=logoOk()?S.meta.logo:'';
- const css=`.w{display:none}@page{size:A4;margin:0}body{font:12px/1.45 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:none;margin:0;padding:0;color:#0D1422}
+const DOC_CSS=`.w{display:none}@page{size:A4;margin:0}body{font:12px/1.45 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:none;margin:0;padding:0;color:#0D1422}
 .st{display:flex;height:7px}.st i{flex:1}.pg{padding:10mm 14mm 14mm}
 .hd{display:flex;align-items:center;gap:16px;padding-bottom:6mm;border-bottom:1px solid #DDE2E8}.hd img{height:64px;width:auto;border-radius:12px;display:block;flex:none}
 .is{flex:1;min-width:0}.is b{display:block;font-size:19px;letter-spacing:-.2px;margin-bottom:2px}.is span{display:block;color:#5B6570;font-size:11px}
@@ -884,21 +889,36 @@ small{display:block;font-size:9.5px;font-weight:700;letter-spacing:.1em;color:#8
 .sv{margin-top:7mm}.sv h2{margin:0;font-size:19px;letter-spacing:-.2px}
 .cl{margin-top:5mm;padding:11px 14px;border-radius:12px;background:#F3F5F8}.cl b{display:block;font-size:14px;margin-bottom:1px}.cl span{display:block;color:#5B6570;font-size:11.5px}
 .tb{width:100%;border-collapse:separate;border-spacing:0;margin-top:7mm}.tb th{background:#0D1422;color:#fff;font-size:9.5px;letter-spacing:.08em;padding:9px 10px;text-align:left}.tb th:first-child{border-radius:8px 0 0 8px}.tb th:last-child{border-radius:0 8px 8px 0}
-.tb td{padding:9px 10px;border-bottom:1px solid #E6EAEF}.tb tbody tr:nth-child(even) td{background:#F7F8FA}.tb .r{text-align:right;white-space:nowrap}.tb .n{width:34px;color:#8A94A0}.tb tr{break-inside:avoid}.tb thead{display:table-header-group}
+.tb td{padding:9px 10px;border-bottom:1px solid #E6EAEF}.tb tbody tr:nth-child(even) td{background:#F7F8FA}.tb .r{text-align:right;white-space:nowrap}.tb .n{width:34px;color:#8A94A0}.tb th.n{color:#fff}.tb tr{break-inside:avoid}.tb thead{display:table-header-group}
 .tt{width:270px;margin:6mm 0 0 auto;break-inside:avoid}.tt div{display:flex;justify-content:space-between;padding:5px 10px;color:#5B6570}.tt div b{color:#0D1422;font-weight:600}
 .tt .gt{background:#0D1422;color:#fff;border-radius:11px;padding:12px 14px;margin-top:6px;font-size:13px;letter-spacing:.06em}.tt .gt b{color:#fff;font-size:18px;letter-spacing:0;font-weight:700}
 .ob{margin-top:8mm;padding:11px 14px;border-radius:12px;background:#F3F5F8;break-inside:avoid}.ob p{margin:0;font-size:12px;white-space:pre-wrap;color:#0D1422}
 .sg{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin-top:24mm;break-inside:avoid}.sg div{border-top:1px solid #0D1422;padding-top:5px;text-align:center;font-size:11px;color:#5B6570}
-`;
+.nt{text-align:center;color:#8A94A0;font-size:11px;margin:9mm 0 0}`;
+const RECEIPT_CSS=`.hero{margin-top:8mm;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 22px;border-radius:14px;background:#0D1422;color:#fff}.hero small{display:block;color:#9BA6B3;margin:0 0 4px}.hero b{display:block;font-size:32px;letter-spacing:-.5px;line-height:1.1}.pill{padding:7px 15px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#fff}.pill.ok{background:#2E9E5B}.pill.pt{background:#F28C28}.tx{margin:8mm 0 0;font-size:14px;line-height:1.8}.tx i{color:#5B6570}.tt .gt.ok{background:#2E9E5B}.sg.one{grid-template-columns:260px;justify-content:center;margin-top:26mm}`;
+function issuer(){const m=S.meta;return {biz:m.biz||'',who:[m.doc&&'CPF/CNPJ: '+m.doc,m.addr,[m.tel&&'Tel: '+m.tel,m.mail&&'E-mail: '+m.mail].filter(Boolean).join('  ·  ')].filter(Boolean),logo:logoOk()?m.logo:''}}
+// Topo dos documentos: faixa colorida, logo, seus dados e o título à direita. Deixa a div .pg aberta.
+function docHead(d,title,lines){return `<div class="st">${STRANDS.map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="pg"><div class="hd">${d.logo?`<img alt="" src="${d.logo}">`:''}<div class="is"><b>${esc(d.biz)}</b>${d.who.map(x=>`<span>${esc(x)}</span>`).join('')}</div><div class="dt"><h1>${title}</h1>${lines.filter(Boolean).map(l=>`<span>${l}</span>`).join('')}</div></div>`}
+// Dados do orçamento, usados no papel (printQuote) e no PDF (pdfQuote).
+function quoteDoc(q){
+ const c=client(q.clientId),m=S.meta,disc=qDisc(q);
+ return {...issuer(),
+  title:q.title,date:dbr(q.date),valid:q.valid?dbr(q.valid):'',cname:c.name||'',
+  clines:[c.phone,c.email,c.doc&&'CPF/CNPJ: '+c.doc,clientAddr(c,1)].filter(Boolean),
+  items:q.items,sub:qSub(q),disc,discTxt:disc?'- '+brl(disc)+(q.discType==='%'?' ('+String(+q.disc).replace('.',',')+'%)':''):'',total:qTotal(q),note:q.note||''};
+}
+const STRANDS=['#F28C28','#F28C28','#2E9E5B','#2F7DD1','#2F7DD1','#2E9E5B','#8A5A34','#8A5A34'];
+function printQuote(id){
+ const q=byId(S.quotes,id);if(!q)return;
+ const d=quoteDoc(q),logo=logoOk()?S.meta.logo:'';
  const rows=d.items.map((i,k)=>`<tr><td class="n">${k+1}</td><td>${esc(i.d)}</td><td class="r">${i.q}</td><td class="r">${brl(i.v)}</td><td class="r"><b>${brl(i.v*i.q)}</b></td></tr>`).join('');
- printDoc('Orçamento - '+esc(d.cname||d.title),`<div class="st">${STRANDS.map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="pg">
- <div class="hd">${logo?`<img alt="" src="${logo}">`:''}<div class="is"><b>${esc(d.biz)}</b>${d.who.map(x=>`<span>${esc(x)}</span>`).join('')}</div><div class="dt"><h1>ORÇAMENTO</h1><span>Emitido em <b>${d.date}</b></span>${d.valid?`<span>Válido até <b>${d.valid}</b></span>`:''}</div></div>
+ printDoc('Orçamento - '+esc(d.cname||d.title),`${docHead(d,'ORÇAMENTO',['Emitido em <b>'+d.date+'</b>',d.valid&&'Válido até <b>'+d.valid+'</b>'])}
  <div class="sv"><small>SERVIÇO</small><h2>${esc(d.title)}</h2></div>
  <div class="cl"><small>CLIENTE</small><b>${esc(d.cname)}</b>${d.clines.map(x=>`<span>${esc(x)}</span>`).join('')}</div>
  <table class="tb"><thead><tr><th class="n">ITEM</th><th>DESCRIÇÃO</th><th class="r">QTDE</th><th class="r">VALOR UN.</th><th class="r">TOTAL</th></tr></thead><tbody>${rows}</tbody></table>
  <div class="tt"><div><span>Subtotal</span><b>${brl(d.sub)}</b></div>${d.disc?`<div><span>Desconto</span><b>${esc(d.discTxt)}</b></div>`:''}<div class="gt"><span>TOTAL</span><b>${brl(d.total)}</b></div></div>
  ${d.note?`<div class="ob"><small>OBSERVAÇÕES</small><p>${esc(d.note)}</p></div>`:''}
- <div class="sg"><div>${esc(d.biz||'Prestador')}</div><div>${esc(d.cname||'Cliente')}</div></div></div>`,css);
+ <div class="sg"><div>${esc(d.biz||'Prestador')}</div><div>${esc(d.cname||'Cliente')}</div></div></div>`,DOC_CSS);
 }
 
 /* ----- PDF do orçamento: gerado no próprio aparelho, sem bibliotecas ----- */
