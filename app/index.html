@@ -869,7 +869,7 @@ function quoteDoc(q){
  return {biz:m.biz||'',who:[m.doc&&'CPF/CNPJ: '+m.doc,m.addr,[m.tel&&'Tel: '+m.tel,m.mail&&'E-mail: '+m.mail].filter(Boolean).join('  ·  ')].filter(Boolean),
   title:q.title,date:dbr(q.date),valid:q.valid?dbr(q.valid):'',cname:c.name||'',
   clines:[c.phone,c.email,c.doc&&'CPF/CNPJ: '+c.doc,clientAddr(c,1)].filter(Boolean),
-  items:q.items,sub:qSub(q),disc,discTxt:disc?'- '+brl(disc)+(q.discType==='%'?' ('+String(+q.disc).replace('.',',')+'%)':''):'',total:qTotal(q),pix:m.pix||''};
+  items:q.items,sub:qSub(q),disc,discTxt:disc?'- '+brl(disc)+(q.discType==='%'?' ('+String(+q.disc).replace('.',',')+'%)':''):'',total:qTotal(q),note:q.note||''};
 }
 const STRANDS=['#F28C28','#F28C28','#2E9E5B','#2F7DD1','#2F7DD1','#2E9E5B','#8A5A34','#8A5A34'];
 function printQuote(id){
@@ -887,9 +887,9 @@ small{display:block;font-size:9.5px;font-weight:700;letter-spacing:.1em;color:#8
 .tb td{padding:9px 10px;border-bottom:1px solid #E6EAEF}.tb tbody tr:nth-child(even) td{background:#F7F8FA}.tb .r{text-align:right;white-space:nowrap}.tb .n{width:34px;color:#8A94A0}.tb tr{break-inside:avoid}.tb thead{display:table-header-group}
 .tt{width:270px;margin:6mm 0 0 auto;break-inside:avoid}.tt div{display:flex;justify-content:space-between;padding:5px 10px;color:#5B6570}.tt div b{color:#0D1422;font-weight:600}
 .tt .gt{background:#0D1422;color:#fff;border-radius:11px;padding:12px 14px;margin-top:6px;font-size:13px;letter-spacing:.06em}.tt .gt b{color:#fff;font-size:18px;letter-spacing:0;font-weight:700}
-.px{margin-top:8mm;padding:11px 16px;border-radius:12px;background:#EAF6EF;border-left:5px solid #2E9E5B;break-inside:avoid}.px small{color:#2E9E5B}.px b{font-size:15px}
+.ob{margin-top:8mm;padding:11px 14px;border-radius:12px;background:#F3F5F8;break-inside:avoid}.ob p{margin:0;font-size:12px;white-space:pre-wrap;color:#0D1422}
 .sg{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin-top:24mm;break-inside:avoid}.sg div{border-top:1px solid #0D1422;padding-top:5px;text-align:center;font-size:11px;color:#5B6570}
-.nt{text-align:center;color:#8A94A0;font-size:11px;margin:9mm 0 0}`;
+`;
  const rows=d.items.map((i,k)=>`<tr><td class="n">${k+1}</td><td>${esc(i.d)}</td><td class="r">${i.q}</td><td class="r">${brl(i.v)}</td><td class="r"><b>${brl(i.v*i.q)}</b></td></tr>`).join('');
  printDoc('Orçamento - '+esc(d.cname||d.title),`<div class="st">${STRANDS.map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="pg">
  <div class="hd">${logo?`<img alt="" src="${logo}">`:''}<div class="is"><b>${esc(d.biz)}</b>${d.who.map(x=>`<span>${esc(x)}</span>`).join('')}</div><div class="dt"><h1>ORÇAMENTO</h1><span>Emitido em <b>${d.date}</b></span>${d.valid?`<span>Válido até <b>${d.valid}</b></span>`:''}</div></div>
@@ -897,9 +897,8 @@ small{display:block;font-size:9.5px;font-weight:700;letter-spacing:.1em;color:#8
  <div class="cl"><small>CLIENTE</small><b>${esc(d.cname)}</b>${d.clines.map(x=>`<span>${esc(x)}</span>`).join('')}</div>
  <table class="tb"><thead><tr><th class="n">ITEM</th><th>DESCRIÇÃO</th><th class="r">QTDE</th><th class="r">VALOR UN.</th><th class="r">TOTAL</th></tr></thead><tbody>${rows}</tbody></table>
  <div class="tt"><div><span>Subtotal</span><b>${brl(d.sub)}</b></div>${d.disc?`<div><span>Desconto</span><b>${esc(d.discTxt)}</b></div>`:''}<div class="gt"><span>TOTAL</span><b>${brl(d.total)}</b></div></div>
- ${d.pix?`<div class="px"><small>PAGAMENTO VIA PIX</small><b>${esc(d.pix)}</b></div>`:''}
- <div class="sg"><div>${esc(d.biz||'Prestador')}</div><div>${esc(d.cname||'Cliente')}</div></div>
- ${d.valid?`<p class="nt">Orçamento válido até ${d.valid}.</p>`:''}</div>`,css);
+ ${d.note?`<div class="ob"><small>OBSERVAÇÕES</small><p>${esc(d.note)}</p></div>`:''}
+ <div class="sg"><div>${esc(d.biz||'Prestador')}</div><div>${esc(d.cname||'Cliente')}</div></div></div>`,css);
 }
 
 /* ----- PDF do orçamento: gerado no próprio aparelho, sem bibliotecas ----- */
@@ -948,12 +947,11 @@ function pdfQuote(d,logo){
  text('Subtotal',bx+10,y+8,10,{c:GREY});text(brl(d.sub),bx+bw-10,y+8,10,{al:'r'});y+=20;
  if(d.disc){text('Desconto',bx+10,y+8,10,{c:GREY});text(d.discTxt,bx+bw-10,y+8,10,{al:'r'});y+=20}
  y+=2;rect(bx,y,bw,36,NAVY,10);text('TOTAL',bx+14,y+23,10.5,{b:1,c:'#FFFFFF',sp:.8});text(brl(d.total),bx+bw-14,y+24,15,{b:1,c:'#FFFFFF',al:'r'});y+=36+22;
- // Pix
- if(d.pix){ensure(50);rect(M,y,W-2*M,46,'#EAF6EF',9);rect(M,y,5,46,'#2E9E5B',2.5);text('PAGAMENTO VIA PIX',M+18,y+17,8,{b:1,c:'#2E9E5B',sp:1});text(d.pix,M+18,y+35,13,{b:1});y+=46+22}
- // Assinaturas e validade
+ // Observações
+ if(d.note){const ls=wrap(d.note,W-2*M-28,10),oh=14+10+ls.length*14+8;ensure(oh+4);rect(M,y,W-2*M,oh,'#F3F5F8',9);let oy=y+17;text('OBSERVAÇÕES',M+14,oy,8,{b:1,c:LIGHT,sp:1});oy+=17;ls.forEach(l=>{text(l,M+14,oy,10);oy+=14});y+=oh+22}
+ // Assinaturas
  ensure(90);y+=44;const sw=(W-2*M-44)/2;
  line(M,y,M+sw,NAVY,.8);line(W-M-sw,y,W-M,NAVY,.8);text(d.biz||'Prestador',M+sw/2,y+14,9,{c:GREY,al:'c'});text(d.cname||'Cliente',W-M-sw/2,y+14,9,{c:GREY,al:'c'});y+=44;
- if(d.valid)text('Orçamento válido até '+d.valid+'.',W/2,y,9,{c:LIGHT,al:'c'});
  // Monta o arquivo
  const o=[],add=s=>(o.push(s),o.length),cat=add(''),pgs=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
  const im=logo?add(`<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bin.length} >>\nstream\n${logo.bin}\nendstream`):0;
@@ -980,7 +978,7 @@ async function sendQuotePdf(id){
 async function approveQuote(id,st){const q=byId(S.quotes,id);if(!q)return;if(qExp(q)&&!await ask({title:'Este orçamento venceu',text:'A validade era '+dbr(q.valid)+'. Aprovar mesmo assim?',ok:'Aprovar'}))return;formAppt(q.clientId,{service:q.title,value:qTotal(q),note:q.items.map(itemTxt).join('; '),items:q.items.map(i=>({...i})),quoteId:id,status:st})}
 function formQuote(id='',pre={}){
  const q=byId(S.quotes,id),v=q||{valid:addDays(today(),S.meta.quoteValid),items:[{q:1}],...pre};
- openSheet({wide:1,title:q?'Editar orçamento':'Novo orçamento',body:`<div class="two">${clientField('qC',v.clientId)}${inp('qT','Título do serviço',v.title,{req:1,ph:'Ex.: Troca de HD por SSD'})}</div><div class="fs"><h3>Itens</h3><p class="small mute">O custo serve só para calcular seu lucro. O cliente não vê.</p><div id="qI"></div></div><div class="two"><div><div class="g2">${inp('qD','Desconto',v.disc?fmtNum(v.disc):'',{mask:'money',mono:1,ph:'0,00',a:'inputmode="decimal"'})}${seg('qDT','Tipo',{'R$':'R$','%':'%'},v.discType||'R$')}</div>${inp('qV','Válido até',v.valid,{t:'date'})}</div><div class="tot" id="qSum" aria-live="polite" style="align-self:start"></div></div>`,foot:actions('saveQ',q?'Salvar':'Criar orçamento')});
+ openSheet({wide:1,title:q?'Editar orçamento':'Novo orçamento',body:`<div class="two">${clientField('qC',v.clientId)}${inp('qT','Título do serviço',v.title,{req:1,ph:'Ex.: Troca de HD por SSD'})}</div><div class="fs"><h3>Itens</h3><p class="small mute">O custo serve só para calcular seu lucro. O cliente não vê.</p><div id="qI"></div></div><div class="two"><div><div class="g2">${inp('qD','Desconto',v.disc?fmtNum(v.disc):'',{mask:'money',mono:1,ph:'0,00',a:'inputmode="decimal"'})}${seg('qDT','Tipo',{'R$':'R$','%':'%'},v.discType||'R$')}</div>${inp('qV','Válido até',v.valid,{t:'date'})}</div><div class="tot" id="qSum" aria-live="polite" style="align-self:start"></div></div>${area('qN','Observações',v.note,{ph:'Ex.: garantia, forma de pagamento, prazo de entrega. Aparece no orçamento impresso.'})}`,foot:actions('saveQ',q?'Salvar':'Criar orçamento')});
  const now=()=>({items:read().map(i=>({...i,q:i.q||1})),disc:num('#qD'),discType:$('#qDT').value});
  const show=()=>{const x=now();$('#qSum').innerHTML=`<div><span>Itens</span><span>${brl(qSub(x))}</span></div><div><span>Desconto</span><span>− ${brl(qDisc(x))}</span></div><div class="b"><span>Total</span><span>${brl(qTotal(x))}</span></div><div class="mute"><span>Custo</span><span>${brl(qCost(x))}</span></div><div class="${qTotal(x)<qCost(x)?'red':'green'}"><span>Lucro previsto</span><span>${brl(qTotal(x)-qCost(x))}</span></div>`};
  const read=rowEd('#qI',[{k:'d',l:'Descrição',p:'Ex.: SSD 480 GB'},{k:'q',l:'Qtd.',m:'int'},{k:'c',l:'Custo un.',m:'money'},{k:'v',l:'Venda un.',m:'money'}],v.items,'Adicionar item','',()=>show());
@@ -988,7 +986,7 @@ function formQuote(id='',pre={}){
  $('#saveQ').onclick=()=>{
   if(!needClient('qC'))return;const title=val('#qT');if(!title)return fail('#qT','Informe o título.');
   const l=read().filter(i=>i.d||i.v||i.c);if(!l.length){$('#qI .add').click();return fail($('#qI [data-k=d]'),'Inclua ao menos um item.')}const bad=l.find(i=>!i.d);if(bad)return fail(bad._el.querySelector('[data-k=d]'),'Descreva o item.');
-  const d={clientId:$('#qC').value,title,items:l.map(({d,q,c,v})=>({d,q:q||1,c,v})),disc:num('#qD'),discType:$('#qDT').value,valid:$('#qV').value};
+  const d={clientId:$('#qC').value,title,items:l.map(({d,q,c,v})=>({d,q:q||1,c,v})),disc:num('#qD'),discType:$('#qDT').value,valid:$('#qV').value,note:val('#qN')};
   if(q)Object.assign(q,d);else{S.quotes.push({id:uid(),...d,date:today(),status:'open'});qFilter='open'}save();closeSheet();if(q)render();else go('orc');toast('Orçamento salvo.');
  };
 }
