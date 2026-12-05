@@ -48,7 +48,7 @@ const Local = {
 };
 
 const Cloud = (() => {
-  const cfg = window.MS_CLOUD || {}, LISTS = ['clients', 'appts', 'fin', 'quotes', 'equips'], PREFS = ['biz', 'pix', 'warranty', 'quoteValid', 'followUp'];
+  const cfg = window.MS_CLOUD || {}, LISTS = ['clients', 'appts', 'fin', 'quotes', 'equips'], PREFS = ['biz', 'pix', 'warranty', 'quoteValid', 'followUp', 'off', 'doc', 'addr', 'tel', 'mail', 'logo'];
   const enabled = !!(cfg.apiKey && cfg.projectId);
   const FS = (cfg.emuDb || 'https://firestore.googleapis.com') + '/v1/', IDT = (cfg.emuAuth || 'https:/') + '/identitytoolkit.googleapis.com/v1/accounts:', TOK = (cfg.emuAuth || 'https:/') + '/securetoken.googleapis.com/v1/token';
   const ROOT = `projects/${cfg.projectId}/databases/(default)/documents`;
