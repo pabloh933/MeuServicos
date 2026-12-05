@@ -1,51 +1,128 @@
 name: Publicar
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
+# Evita publicações simultâneas
 concurrency:
   group: pages
+  cancel-in-progress: false
+
 jobs:
   publicar:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
     environment:
       name: github-pages
       url: ${{ steps.deploy3.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy1.outputs.page_url }}
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Conferir o config.js
+      # 1. Baixar o projeto
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      # 2. Validar Firebase
+      - name: Validar configuração Firebase
         run: |
-          if ! grep -Eq "apiKey: *['\"]AIza[A-Za-z0-9_-]{35}['\"]" app/config.js || ! grep -Eq "projectId: *['\"][a-z0-9-]{6,30}['\"]" app/config.js; then
-            echo "::error::Preencha apiKey e projectId em app/config.js com os valores do Firebase."
+          if ! grep -Eq "apiKey: *['\"]AIza[A-Za-z0-9_-]{35}['\"]" app/config.js; then
+            echo "::error::Firebase apiKey inválida ou não configurada."
             exit 1
           fi
-      - name: Marcar a versao
+
+          if ! grep -Eq "projectId: *['\"][a-z0-9-]{6,30}['\"]" app/config.js; then
+            echo "::error::Firebase projectId inválido ou não configurado."
+            exit 1
+          fi
+
+          echo "Firebase validado com sucesso."
+
+      # 3. Atualizar versão
+      - name: Atualizar versão do sistema
         run: |
-          sed -i "s/const VERSION = '[^']*'/const VERSION = 'ms-${GITHUB_SHA::10}'/" app/sw.js
-          grep -q "ms-${GITHUB_SHA::10}" app/sw.js
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+          VERSION="ms-${GITHUB_SHA::10}"
+
+          sed -i "s/const VERSION = '[^']*'/const VERSION = '$VERSION'/" app/sw.js
+
+          grep -q "$VERSION" app/sw.js
+
+          echo "Versão publicada: $VERSION"
+
+      # 4. Configurar Pages
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      # 5. Preparar arquivos
+      - name: Preparar arquivos do site
+        uses: actions/upload-pages-artifact@v3
         with:
           path: app
-      # O GitHub às vezes demora a listar o arquivo recém-enviado e o deploy falha com
-      # "No artifacts named github-pages". Só o deploy é repetido, nunca o envio.
-      - id: deploy1
+
+      # 6. Primeira publicação
+      - name: Publicar - tentativa 1
+        id: deploy1
         uses: actions/deploy-pages@v4
         continue-on-error: true
-      - name: Aguardar para tentar de novo
+
+      # 7. Segunda tentativa
+      - name: Aguardar antes da segunda tentativa
         if: steps.deploy1.outcome == 'failure'
-        run: sleep 15
-      - id: deploy2
+        run: sleep 20
+
+      - name: Publicar - tentativa 2
+        id: deploy2
         if: steps.deploy1.outcome == 'failure'
         uses: actions/deploy-pages@v4
         continue-on-error: true
-      - name: Aguardar para tentar de novo
+
+      # 8. Terceira tentativa
+      - name: Aguardar antes da terceira tentativa
         if: steps.deploy2.outcome == 'failure'
-        run: sleep 30
-      - id: deploy3
+        run: sleep 40
+
+      - name: Publicar - tentativa 3
+        id: deploy3
         if: steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+      # 9. Verificar publicação
+      - name: Verificar disponibilidade do site
+        env:
+          PAGE_URL: ${{ steps.deploy3.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy1.outputs.page_url }}
+        run: |
+          if [ -z "$PAGE_URL" ]; then
+            echo "::error::Não foi possível obter a URL publicada."
+            exit 1
+          fi
+
+          echo "Verificando: $PAGE_URL"
+
+          for i in {1..12}; do
+            if curl -fsSL "$PAGE_URL" -o /dev/null; then
+              echo "Site publicado e respondendo corretamente!"
+              exit 0
+            fi
+
+            echo "Tentativa $i de 12. Aguardando..."
+            sleep 5
+          done
+
+          echo "::error::O site não respondeu após 12 tentativas."
+          exit 1
+
+      # 10. Resultado final
+      - name: Publicação concluída
+        run: |
+          echo "================================"
+          echo "PUBLICAÇÃO CONCLUÍDA COM SUCESSO"
+          echo "================================"
+          echo "Projeto: MeuServiços"
+          echo "Branch: main"
+          echo "Site: https://pabloh933.github.io/MeuServicos/"
