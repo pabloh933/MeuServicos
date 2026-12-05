@@ -543,10 +543,11 @@ function clRows(){
 const qExp=q=>q.status==='open'&&q.valid&&q.valid<today();
 function setQF(k){qFilter=k;render()}
 function vQuotes(){
+ logoJpeg();
  const F={open:['Em aberto',q=>q.status==='open'],ok:['Aprovados',q=>q.status==='ok'],no:['Recusados',q=>q.status==='no'],all:['Todos',()=>true]},l=S.quotes.filter(F[qFilter][1]).sort((a,b)=>b.date.localeCompare(a.date)),quiet=quietQuotes(),op=S.quotes.filter(F.open[1]);
  return page('Orçamentos',op.length?brl(op.reduce((n,q)=>n+qTotal(q),0))+' em aberto':'Nada em aberto',newBtn('Novo orçamento'))+filters(Object.entries(F).map(([k,[t,f]])=>[k,t,S.quotes.filter(f).length]),qFilter,'setQF')+(l.map(q=>{
   const c=client(q.clientId),st=q.status,cost=qCost(q),disc=qDisc(q);
-  return `<section class="panel"><header><div class="grow"><h3>${esc(q.title)}</h3><span class="small mute">${esc(cname(q.clientId))} · ${dbr(q.date)}${q.valid?' · válido até '+dbr(q.valid):''}</span></div>${st==='ok'?chip('Aprovado','green'):st==='no'?chip('Recusado'):qExp(q)?chip('Vencido','red'):chip('Em aberto','blue')}</header><div class="tw"><table><tbody>${q.items.map(i=>`<tr><td>${esc(i.d)}</td><td class="num mute hide-m">${i.q} × ${brl(i.v)}</td><td class="num">${brl(i.v*i.q)}</td></tr>`).join('')}${disc?`<tr><td class="mute">Desconto</td><td class="hide-m"></td><td class="num">− ${brl(disc)}</td></tr>`:''}</tbody></table></div><div class="pad row sp wrap" style="border-top:1px solid var(--line)"><div><b class="n" style="font-size:18px">${brl(qTotal(q))}</b>${cost?`<div class="small mute">Lucro previsto <b class="n ${qTotal(q)<cost?'red':'green'}">${brl(qTotal(q)-cost)}</b> (só você vê)</div>`:''}${quiet.includes(q)?`<div class="small orange">Sem resposta há ${plural(daysBetween(q.sent||q.date,today()),'dia','dias')}</div>`:''}</div><div class="row wrap">${st==='open'&&c.id?sbtn('Aprovar e agendar',`approveQuote('${q.id}')`,'check','pri'):''}${sbtn('Imprimir',`printQuote('${q.id}')`,'print')}${hasPhone(c)&&st!=='no'?quiet.includes(q)?sbtn('Lembrar',`sendQuote('${q.id}',true)`,'msg'):sbtn('Enviar',`sendQuote('${q.id}')`,'msg'):''}${st==='ok'&&byId(S.appts,q.apptId)?sbtn('Ver atendimento',`goAppt('${q.apptId}')`,'cal'):''}${menu('Mais opções',[hasPhone(c)&&['Enviar por WhatsApp',`sendQuote('${q.id}')`,'msg'],st!=='ok'&&c.id&&['Editar',`formQuote('${q.id}')`,'edit'],st==='open'&&['Marcar como recusado',`setQ('${q.id}','no')`,'ban'],st==='no'&&['Reabrir',`setQ('${q.id}','open')`,'undo'],['Excluir',`delQuote('${q.id}')`,'trash','bad']])}</div></div></section>`}).join('')||`<section class="panel">${empty('Nenhum orçamento nesta lista.',btn('Criar orçamento','formQuote()',{i:'plus'}))}</section>`);
+  return `<section class="panel"><header><div class="grow"><h3>${esc(q.title)}</h3><span class="small mute">${esc(cname(q.clientId))} · ${dbr(q.date)}${q.valid?' · válido até '+dbr(q.valid):''}</span></div>${st==='ok'?chip('Aprovado','green'):st==='no'?chip('Recusado'):qExp(q)?chip('Vencido','red'):chip('Em aberto','blue')}</header><div class="tw"><table><tbody>${q.items.map(i=>`<tr><td>${esc(i.d)}</td><td class="num mute hide-m">${i.q} × ${brl(i.v)}</td><td class="num">${brl(i.v*i.q)}</td></tr>`).join('')}${disc?`<tr><td class="mute">Desconto</td><td class="hide-m"></td><td class="num">− ${brl(disc)}</td></tr>`:''}</tbody></table></div><div class="pad row sp wrap" style="border-top:1px solid var(--line)"><div><b class="n" style="font-size:18px">${brl(qTotal(q))}</b>${cost?`<div class="small mute">Lucro previsto <b class="n ${qTotal(q)<cost?'red':'green'}">${brl(qTotal(q)-cost)}</b> (só você vê)</div>`:''}${quiet.includes(q)?`<div class="small orange">Sem resposta há ${plural(daysBetween(q.sent||q.date,today()),'dia','dias')}</div>`:''}</div><div class="row wrap">${st==='open'&&c.id?sbtn('Aprovar e agendar',`approveQuote('${q.id}')`,'check','pri'):''}${sbtn('Imprimir',`printQuote('${q.id}')`,'print')}${sbtn('Enviar PDF',`sendQuotePdf('${q.id}')`,'msg')}${hasPhone(c)&&st!=='no'?quiet.includes(q)?sbtn('Lembrar',`sendQuote('${q.id}',true)`,'msg'):sbtn('Enviar',`sendQuote('${q.id}')`,'msg'):''}${st==='ok'&&byId(S.appts,q.apptId)?sbtn('Ver atendimento',`goAppt('${q.apptId}')`,'cal'):''}${menu('Mais opções',[hasPhone(c)&&['Enviar por WhatsApp',`sendQuote('${q.id}')`,'msg'],st!=='ok'&&c.id&&['Editar',`formQuote('${q.id}')`,'edit'],st==='open'&&['Marcar como recusado',`setQ('${q.id}','no')`,'ban'],st==='no'&&['Reabrir',`setQ('${q.id}','open')`,'undo'],['Excluir',`delQuote('${q.id}')`,'trash','bad']])}</div></div></section>`}).join('')||`<section class="panel">${empty('Nenhum orçamento nesta lista.',btn('Criar orçamento','formQuote()',{i:'plus'}))}</section>`);
 }
 
 /* ========== Financeiro ========== */
@@ -862,20 +863,119 @@ function setLogo(input){
  img.onerror=()=>{URL.revokeObjectURL(u);toast('Não consegui ler essa imagem.',true)};img.src=u;
 }
 function delLogo(){S.meta.logo='';save();formSettings();toast('Logo removido.')}
+// Dados do orçamento, usados no papel (printQuote) e no PDF (pdfQuote).
+function quoteDoc(q){
+ const c=client(q.clientId),m=S.meta,disc=qDisc(q);
+ return {biz:m.biz||'',who:[m.doc&&'CPF/CNPJ: '+m.doc,m.addr,[m.tel&&'Tel: '+m.tel,m.mail&&'E-mail: '+m.mail].filter(Boolean).join('  ·  ')].filter(Boolean),
+  title:q.title,date:dbr(q.date),valid:q.valid?dbr(q.valid):'',cname:c.name||'',
+  clines:[c.phone,c.email,c.doc&&'CPF/CNPJ: '+c.doc,clientAddr(c,1)].filter(Boolean),
+  items:q.items,sub:qSub(q),disc,discTxt:disc?'- '+brl(disc)+(q.discType==='%'?' ('+String(+q.disc).replace('.',',')+'%)':''):'',total:qTotal(q),pix:m.pix||''};
+}
+const STRANDS=['#F28C28','#F28C28','#2E9E5B','#2F7DD1','#2F7DD1','#2E9E5B','#8A5A34','#8A5A34'];
 function printQuote(id){
  const q=byId(S.quotes,id);if(!q)return;
- const c=client(q.clientId),m=S.meta,disc=qDisc(q),sub=qSub(q),logo=logoOk()?m.logo:'';
- const who=[m.doc&&'CPF/CNPJ: '+m.doc,m.addr,[m.tel&&'Tel: '+m.tel,m.mail&&'E-mail: '+m.mail].filter(Boolean).join(' - ')].filter(Boolean);
- const obs=[m.pix&&'Chave Pix: '+m.pix,q.valid&&'Orçamento válido até '+dbr(q.valid)+'.'].filter(Boolean).join('\n');
- const css=`.w{display:none}@page{size:A4;margin:12mm}body{font:12px/1.35 Arial,Helvetica,sans-serif;max-width:none;margin:0;padding:0;color:#000}table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:3px 7px;vertical-align:middle}.q{border:2px solid #000}.q table{border:0}.q>*+*{border-top:2px solid #000}.hd td{border:0}.hd .lg{width:26%;background:#000;text-align:center;padding:8px}.hd .lg img{max-width:100%;max-height:110px}.hd .is{text-align:center;padding:10px;font-size:12px}.hd .nm{display:block;font-size:16px;margin-bottom:2px}.r3 td{padding:8px 10px;border:0;border-left:2px solid #000}.r3 td:first-child{border-left:0}.cl th{width:14%;text-align:center;font-size:11px}.cl td{width:36%}.cl .w3{width:auto}.it caption{font-weight:700;border-bottom:1px solid #000;padding:3px}.it th{font-size:11px;text-align:center}.it td.n,.it td.c{text-align:center}.it td.vl{text-align:right;white-space:nowrap}.it tr.sp td{height:0;padding:0;border:0}.tt td{border:0;border-left:2px solid #000;padding:9px 10px;width:33%}.tt td:first-child{border-left:0}.ob{padding:6px 10px;min-height:90px}.ob b{display:block;text-align:center;margin-bottom:4px}.ob p{margin:0;white-space:pre-line}.sg{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:70px;border:0!important}.sg div{border-top:1px solid #000;padding-top:4px;text-align:center;font-size:11px}`;
- const row=(i,n)=>`<tr><td class="n">${n}</td><td>${esc(i.d)}</td><td class="c">${i.q}</td><td class="vl">${brl(i.v)}</td><td class="vl">${brl(i.v*i.q)}</td></tr>`;
- printDoc('Orçamento - '+esc(c.name||q.title),`<div class="q"><table class="hd"><tr>${logo?`<td class="lg"><img alt="" src="${logo}"></td>`:''}<td class="is"><b class="nm">${esc(m.biz||'')}</b>${who.map(esc).join('<br>')}</td></tr></table>
- <table class="r3"><tr><td><b>Orçamento:</b> ${esc(q.title)}</td><td><b>Emitido em:</b> ${dbr(q.date)}</td><td><b>Válido até:</b> ${q.valid?dbr(q.valid):''}</td></tr></table>
- <table class="cl"><tr><th>NOME</th><td colspan="3">${esc(c.name||'')}</td></tr><tr><th>TELEFONE</th><td>${esc(c.phone||'')}</td><th>E-MAIL</th><td>${esc(c.email||'')}</td></tr><tr><th>CPF/CNPJ</th><td colspan="3">${esc(c.doc||'')}</td></tr><tr><th>ENDEREÇO</th><td>${esc([c.street,c.number,c.complement].filter(Boolean).join(', '))}</td><th>BAIRRO</th><td>${esc(c.neighborhood||'')}</td></tr><tr><th>CIDADE</th><td>${esc(c.city||'')}</td><th>ESTADO / CEP</th><td>${esc([c.state,c.cep].filter(Boolean).join(' · '))}</td></tr></table>
- <table class="it"><caption>ORÇAMENTO</caption><thead><tr><th style="width:7%">ITEM</th><th>PRODUTO/SERVIÇO</th><th style="width:9%">QTDE</th><th style="width:17%">VALOR UN.</th><th style="width:17%">TOTAL</th></tr></thead><tbody>${q.items.map((i,k)=>row(i,k+1)).join('')}</tbody></table>
- <table class="tt"><tr><td><b>SUBTOTAL:</b> ${brl(sub)}</td><td><b>DESCONTO:</b> ${disc?'− '+brl(disc)+(q.discType==='%'?' ('+fmtNum(q.disc)+'%)':''):''}</td><td><b>TOTAL:</b> ${brl(qTotal(q))}</td></tr></table>
- <div class="ob"><b>OBSERVAÇÕES</b><p>${esc(obs)}</p></div></div>
- <div class="sg"><div>${esc(m.biz||'')}</div><div>${esc(c.name||'Cliente')}</div></div>`,css);
+ const d=quoteDoc(q),logo=logoOk()?S.meta.logo:'';
+ const css=`.w{display:none}@page{size:A4;margin:0}body{font:12px/1.45 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:none;margin:0;padding:0;color:#0D1422}
+.st{display:flex;height:7px}.st i{flex:1}.pg{padding:10mm 14mm 14mm}
+.hd{display:flex;align-items:center;gap:16px;padding-bottom:6mm;border-bottom:1px solid #DDE2E8}.hd img{height:64px;width:auto;border-radius:12px;display:block;flex:none}
+.is{flex:1;min-width:0}.is b{display:block;font-size:19px;letter-spacing:-.2px;margin-bottom:2px}.is span{display:block;color:#5B6570;font-size:11px}
+.dt{text-align:right;flex:none}.dt h1{margin:0 0 5px;font-size:21px;letter-spacing:.08em}.dt span{display:block;color:#5B6570;font-size:11px}.dt span b{color:#0D1422;font-size:11px;margin:0}
+small{display:block;font-size:9.5px;font-weight:700;letter-spacing:.1em;color:#8A94A0;margin-bottom:3px}
+.sv{margin-top:7mm}.sv h2{margin:0;font-size:19px;letter-spacing:-.2px}
+.cl{margin-top:5mm;padding:11px 14px;border-radius:12px;background:#F3F5F8}.cl b{display:block;font-size:14px;margin-bottom:1px}.cl span{display:block;color:#5B6570;font-size:11.5px}
+.tb{width:100%;border-collapse:separate;border-spacing:0;margin-top:7mm}.tb th{background:#0D1422;color:#fff;font-size:9.5px;letter-spacing:.08em;padding:9px 10px;text-align:left}.tb th:first-child{border-radius:8px 0 0 8px}.tb th:last-child{border-radius:0 8px 8px 0}
+.tb td{padding:9px 10px;border-bottom:1px solid #E6EAEF}.tb tbody tr:nth-child(even) td{background:#F7F8FA}.tb .r{text-align:right;white-space:nowrap}.tb .n{width:34px;color:#8A94A0}.tb tr{break-inside:avoid}.tb thead{display:table-header-group}
+.tt{width:270px;margin:6mm 0 0 auto;break-inside:avoid}.tt div{display:flex;justify-content:space-between;padding:5px 10px;color:#5B6570}.tt div b{color:#0D1422;font-weight:600}
+.tt .gt{background:#0D1422;color:#fff;border-radius:11px;padding:12px 14px;margin-top:6px;font-size:13px;letter-spacing:.06em}.tt .gt b{color:#fff;font-size:18px;letter-spacing:0;font-weight:700}
+.px{margin-top:8mm;padding:11px 16px;border-radius:12px;background:#EAF6EF;border-left:5px solid #2E9E5B;break-inside:avoid}.px small{color:#2E9E5B}.px b{font-size:15px}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin-top:24mm;break-inside:avoid}.sg div{border-top:1px solid #0D1422;padding-top:5px;text-align:center;font-size:11px;color:#5B6570}
+.nt{text-align:center;color:#8A94A0;font-size:11px;margin:9mm 0 0}`;
+ const rows=d.items.map((i,k)=>`<tr><td class="n">${k+1}</td><td>${esc(i.d)}</td><td class="r">${i.q}</td><td class="r">${brl(i.v)}</td><td class="r"><b>${brl(i.v*i.q)}</b></td></tr>`).join('');
+ printDoc('Orçamento - '+esc(d.cname||d.title),`<div class="st">${STRANDS.map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="pg">
+ <div class="hd">${logo?`<img alt="" src="${logo}">`:''}<div class="is"><b>${esc(d.biz)}</b>${d.who.map(x=>`<span>${esc(x)}</span>`).join('')}</div><div class="dt"><h1>ORÇAMENTO</h1><span>Emitido em <b>${d.date}</b></span>${d.valid?`<span>Válido até <b>${d.valid}</b></span>`:''}</div></div>
+ <div class="sv"><small>SERVIÇO</small><h2>${esc(d.title)}</h2></div>
+ <div class="cl"><small>CLIENTE</small><b>${esc(d.cname)}</b>${d.clines.map(x=>`<span>${esc(x)}</span>`).join('')}</div>
+ <table class="tb"><thead><tr><th class="n">ITEM</th><th>DESCRIÇÃO</th><th class="r">QTDE</th><th class="r">VALOR UN.</th><th class="r">TOTAL</th></tr></thead><tbody>${rows}</tbody></table>
+ <div class="tt"><div><span>Subtotal</span><b>${brl(d.sub)}</b></div>${d.disc?`<div><span>Desconto</span><b>${esc(d.discTxt)}</b></div>`:''}<div class="gt"><span>TOTAL</span><b>${brl(d.total)}</b></div></div>
+ ${d.pix?`<div class="px"><small>PAGAMENTO VIA PIX</small><b>${esc(d.pix)}</b></div>`:''}
+ <div class="sg"><div>${esc(d.biz||'Prestador')}</div><div>${esc(d.cname||'Cliente')}</div></div>
+ ${d.valid?`<p class="nt">Orçamento válido até ${d.valid}.</p>`:''}</div>`,css);
+}
+
+/* ----- PDF do orçamento: gerado no próprio aparelho, sem bibliotecas ----- */
+let logoJ=null;
+function logoJpeg(){
+ if(!logoOk())return Promise.resolve(null);
+ const src=S.meta.logo;if(logoJ&&logoJ.src===src)return Promise.resolve(logoJ);
+ return new Promise(ok=>{const im=new Image();im.onload=()=>{try{const cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0);logoJ={src,w:cv.width,h:cv.height,bin:atob(cv.toDataURL('image/jpeg',.92).split(',')[1])};ok(logoJ)}catch(e){ok(null)}};im.onerror=()=>ok(null);im.src=src});
+}
+function pdfQuote(d,logo){
+ const W=595.28,H=841.89,M=40,NAVY='#0D1422',GREY='#5B6570',LIGHT='#8A94A0',pages=[];let ops,y;
+ const mc=document.createElement('canvas').getContext('2d'),n2=v=>(+v).toFixed(2),rgb=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(' ');
+ const tw=(t,sz,b)=>{mc.font=(b?'bold ':'')+sz+'px Arial,Helvetica,sans-serif';return mc.measureText(t).width};
+ const enc=t=>String(t).replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[−–—]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF]/g,'?').replace(/[\\()]/g,'\\$&');
+ const wrap=(t,w,sz,b)=>{const out=[];String(t||'').split('\n').forEach(par=>{let l='';par.split(/\s+/).filter(Boolean).forEach(word=>{const x=l?l+' '+word:word;if(l&&tw(x,sz,b)>w){out.push(l);l=word}else l=x});out.push(l)});return out};
+ const rr=(x,Y,w,h,r)=>{r=Math.min(r,w/2,h/2);const k=r*.5523,f=(...a)=>a.map(n2).join(' ');return `${f(x+r,Y)} m ${f(x+w-r,Y)} l ${f(x+w-r+k,Y,x+w,Y+r-k,x+w,Y+r)} c ${f(x+w,Y+h-r)} l ${f(x+w,Y+h-r+k,x+w-r+k,Y+h,x+w-r,Y+h)} c ${f(x+r,Y+h)} l ${f(x+r-k,Y+h,x,Y+h-r+k,x,Y+h-r)} c ${f(x,Y+r)} l ${f(x,Y+r-k,x+r-k,Y,x+r,Y)} c h`};
+ const rect=(x,t,w,h,fill,r=0)=>{const Y=H-t-h;ops.push(`${rgb(fill)} rg ${r?rr(x,Y,w,h,r)+' f':`${n2(x)} ${n2(Y)} ${n2(w)} ${n2(h)} re f`}`)};
+ const line=(x1,t,x2,col,wd=.7)=>ops.push(`${rgb(col)} RG ${wd} w ${n2(x1)} ${n2(H-t)} m ${n2(x2)} ${n2(H-t)} l S`);
+ const text=(t,x,base,sz,o={})=>{const w=tw(t,sz,o.b),X=o.al==='r'?x-w:o.al==='c'?x-w/2:x;ops.push(`BT /${o.b?'F2':'F1'} ${sz} Tf ${rgb(o.c||NAVY)} rg ${o.sp||0} Tc ${n2(X)} ${n2(H-base)} Td (${enc(t)}) Tj ET`)};
+ const page=()=>{ops=[];pages.push(ops);STRANDS.forEach((c,i)=>rect(i*W/8,0,W/8+.5,6,c));y=34};
+ const ensure=h=>{if(y+h>H-M){page();y=M;return true}return false};
+ page();
+ // Cabeçalho
+ let lx=M,hh=0;
+ if(logo){const s=60/logo.h,iw=logo.w*s,Y=H-y-60;ops.push(`q ${rr(M,Y,iw,60,10)} W n ${n2(iw)} 0 0 60 ${n2(M)} ${n2(Y)} cm /Im1 Do Q`);lx=M+iw+16;hh=60}
+ const rw=150,tx=W-M,mw=tx-rw-lx-8;let ty=y+14;
+ wrap(d.biz,mw,16,1).forEach(l=>{text(l,lx,ty,16,{b:1});ty+=19});
+ d.who.forEach(t=>wrap(t,mw,9.5).forEach(l=>{text(l,lx,ty,9.5,{c:GREY});ty+=13}));
+ text('ORÇAMENTO',tx,y+16,19,{b:1,al:'r',sp:1});text('Emitido em '+d.date,tx,y+34,9.5,{c:GREY,al:'r'});if(d.valid)text('Válido até '+d.valid,tx,y+48,9.5,{c:GREY,al:'r'});
+ y=Math.max(y+hh,ty-8,y+56)+12;line(M,y,W-M,'#DDE2E8',.8);y+=22;
+ // Serviço
+ text('SERVIÇO',M,y,8,{b:1,c:LIGHT,sp:1});y+=17;
+ wrap(d.title,W-2*M,15,1).forEach(l=>{text(l,M,y,15,{b:1});y+=19});y+=6;
+ // Cliente
+ const cl=wrap(d.cname,W-2*M-28,12,1),cx=d.clines.flatMap(t=>wrap(t,W-2*M-28,9.5)),ch=14+10+cl.length*15+cx.length*13+12;
+ ensure(ch);rect(M,y,W-2*M,ch,'#F3F5F8',9);let cy=y+17;
+ text('CLIENTE',M+14,cy,8,{b:1,c:LIGHT,sp:1});cy+=17;cl.forEach(l=>{text(l,M+14,cy,12,{b:1});cy+=15});cx.forEach(l=>{text(l,M+14,cy,9.5,{c:GREY});cy+=13});y+=ch+18;
+ // Itens
+ const R3=W-M-10,R2=W-M-100,R1=W-M-190,dw=R1-18-(M+44),head=()=>{rect(M,y,W-2*M,24,NAVY,6);const b=y+15.5,o={b:1,c:'#FFFFFF',sp:.6};text('ITEM',M+10,b,7.5,o);text('DESCRIÇÃO',M+44,b,7.5,o);text('QTDE',R1,b,7.5,{...o,al:'r'});text('VALOR UN.',R2,b,7.5,{...o,al:'r'});text('TOTAL',R3,b,7.5,{...o,al:'r'});y+=24};
+ ensure(24+30);head();
+ d.items.forEach((i,k)=>{const ls=wrap(i.d,dw,10),rh=Math.max(1,ls.length)*13+14;if(ensure(rh+4))head();
+  if(k%2)rect(M,y,W-2*M,rh,'#F7F8FA');const b=y+17;text(String(k+1),M+10,b,9,{c:LIGHT});ls.forEach((l,j)=>text(l,M+44,b+j*13,10));text(String(i.q),R1,b,10,{al:'r'});text(brl(i.v),R2,b,10,{al:'r'});text(brl(i.v*i.q),R3,b,10,{b:1,al:'r'});
+  y+=rh;line(M,y,W-M,'#E6EAEF',.6)});
+ // Totais
+ ensure(100);y+=16;const bx=W-M-250,bw=250;
+ text('Subtotal',bx+10,y+8,10,{c:GREY});text(brl(d.sub),bx+bw-10,y+8,10,{al:'r'});y+=20;
+ if(d.disc){text('Desconto',bx+10,y+8,10,{c:GREY});text(d.discTxt,bx+bw-10,y+8,10,{al:'r'});y+=20}
+ y+=2;rect(bx,y,bw,36,NAVY,10);text('TOTAL',bx+14,y+23,10.5,{b:1,c:'#FFFFFF',sp:.8});text(brl(d.total),bx+bw-14,y+24,15,{b:1,c:'#FFFFFF',al:'r'});y+=36+22;
+ // Pix
+ if(d.pix){ensure(50);rect(M,y,W-2*M,46,'#EAF6EF',9);rect(M,y,5,46,'#2E9E5B',2.5);text('PAGAMENTO VIA PIX',M+18,y+17,8,{b:1,c:'#2E9E5B',sp:1});text(d.pix,M+18,y+35,13,{b:1});y+=46+22}
+ // Assinaturas e validade
+ ensure(90);y+=44;const sw=(W-2*M-44)/2;
+ line(M,y,M+sw,NAVY,.8);line(W-M-sw,y,W-M,NAVY,.8);text(d.biz||'Prestador',M+sw/2,y+14,9,{c:GREY,al:'c'});text(d.cname||'Cliente',W-M-sw/2,y+14,9,{c:GREY,al:'c'});y+=44;
+ if(d.valid)text('Orçamento válido até '+d.valid+'.',W/2,y,9,{c:LIGHT,al:'c'});
+ // Monta o arquivo
+ const o=[],add=s=>(o.push(s),o.length),cat=add(''),pgs=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+ const im=logo?add(`<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bin.length} >>\nstream\n${logo.bin}\nendstream`):0;
+ const kids=pages.map(p=>{const s=p.join('\n'),c=add(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);return add(`<< /Type /Page /Parent ${pgs} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${im?` /XObject << /Im1 ${im} 0 R >>`:''} >> /Contents ${c} 0 R >>`)});
+ o[cat-1]=`<< /Type /Catalog /Pages ${pgs} 0 R >>`;o[pgs-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+ let out='%PDF-1.4\n',off=[];o.forEach((s,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${s}\nendobj\n`});
+ const xr=out.length;out+=`xref\n0 ${o.length+1}\n0000000000 65535 f \n${off.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${o.length+1} /Root ${cat} 0 R >>\nstartxref\n${xr}\n%%EOF`;
+ const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;
+ return new Blob([u],{type:'application/pdf'});
+}
+// Envia o PDF pelo WhatsApp: no celular abre o menu de compartilhar já com o arquivo; no computador baixa o PDF e abre a conversa.
+async function sendQuotePdf(id){
+ const q=byId(S.quotes,id);if(!q)return;
+ const d=quoteDoc(q),logo=await logoJpeg(),blob=pdfQuote(d,logo),name='Orcamento - '+(d.cname||d.title).replace(/[\\/:*?"<>|]/g,'')+'.pdf',file=new File([blob],name,{type:'application/pdf'});
+ const msg=`Olá, ${d.cname}! Segue o orçamento de *${q.title}* (${brl(qTotal(q))}).${q.valid?' Válido até '+dbr(q.valid)+'.':''}`;
+ const mark=()=>{q.sent=today();save();render()};
+ if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+  try{await navigator.share({files:[file],title:name,text:msg});mark();return}catch(e){if(e.name==='AbortError')return}
+ }
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
+ mark();
+ if(hasPhone(client(q.clientId))){openWa(q.clientId,msg);toast('PDF baixado. Anexe o arquivo na conversa do WhatsApp.')}else toast('PDF baixado.');
 }
 async function approveQuote(id,st){const q=byId(S.quotes,id);if(!q)return;if(qExp(q)&&!await ask({title:'Este orçamento venceu',text:'A validade era '+dbr(q.valid)+'. Aprovar mesmo assim?',ok:'Aprovar'}))return;formAppt(q.clientId,{service:q.title,value:qTotal(q),note:q.items.map(itemTxt).join('; '),items:q.items.map(i=>({...i})),quoteId:id,status:st})}
 function formQuote(id='',pre={}){
