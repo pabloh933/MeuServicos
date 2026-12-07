@@ -1,14 +1,14 @@
 {
  "id": "./",
- "name": "Meu Dinheiro",
- "short_name": "Meu Dinheiro",
- "description": "Saldos, contas, cartões, dívidas e orçamento.",
+ "name": "Meu Serviço",
+ "short_name": "Meu Serviço",
+ "description": "Agenda, ordens de serviço, orçamentos e financeiro para técnicos de TI.",
  "lang": "pt-BR",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#1C2636",
- "theme_color": "#1C2636",
+ "background_color": "#0D1422",
+ "theme_color": "#0D1422",
  "icons": [
   {
    "src": "icons/icon-192.png",

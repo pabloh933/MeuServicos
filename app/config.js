@@ -1,6 +1,6 @@
-// Dados do seu projeto no Firebase (app da Web).
+// Dados do seu projeto no Firebase (Configurações do projeto > Seus apps > Web).
 // Vazio = o app funciona só neste aparelho. Esses dois valores não são senhas: quem protege os dados são o login e o firestore.rules.
-window.MD_CLOUD = {
-  apiKey: 'AIzaSyD4I4GpvMPCvyTRR9eOaTNmBnB9_7DSgTY',
-  projectId: 'ph-dividas'
+window.MS_CLOUD = {
+  apiKey: 'AIzaSyDf0WrFHScciLOqL1t_yQI9wY-YgNUwtKk',
+  projectId: 'projeto-ph-9fd7e'
 };
