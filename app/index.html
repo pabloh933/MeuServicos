@@ -359,6 +359,8 @@ const validPhoto=p=>p&&/^[\w-]+$/.test(p.id)&&/^[\w-]+$/.test(p.a)&&(p.k==='a'||
 function migrate(){
  ['clients','appts','fin','quotes','equips'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
  if(!S.meta||typeof S.meta!=='object')S.meta={};
+ // Uma vez: retiradas e entradas no caixa da versão antiga eram só de dinheiro. Passam a ser transferências com a conta.
+ if(!S.meta.cashXf){S.meta.cashXf=1;const old=S.fin.filter(f=>f.mv&&f.pay==='cash'&&!f.xf);old.forEach(f=>{f.xf=uid();S.fin.push({id:uid(),type:f.type==='in'?'out':'in',desc:f.desc,value:f.value,date:f.date,pay:'bank',mv:true,xf:f.xf})});if(old.length)S.meta.cashXfN=old.length}
  const def={warranty:90,quoteValid:15,followUp:3};for(const k in def)if(typeof S.meta[k]!=='number')S.meta[k]=def[k];
  S.appts.forEach(a=>{if(!STATUS[a.status])a.status=a.done?'done':'pending';if(a.status==='done'&&!a.doneDate)a.doneDate=a.date});
  S.quotes.forEach(q=>{q.items=(Array.isArray(q.items)?q.items:[]).map(i=>({d:i.d,q:Number(i.q)||1,v:Number(i.v)||0,c:Number(i.c)||0}))});
