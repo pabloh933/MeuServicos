@@ -425,6 +425,19 @@ document.addEventListener('click',e=>{
 
 /* Busca de cliente com cadastro rápido */
 const clientField=(id,cur)=>fld(id+'T','Cliente',`<input type="hidden" id="${id}" value="${esc(client(cur).id||'')}"><div class="combo" data-combo="${id}"><input id="${id}T" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${id}U" autocomplete="off" placeholder="Digite o nome ou telefone" value="${esc(client(cur).name||'')}"><ul id="${id}U" role="listbox" hidden></ul></div>`,{req:1});
+const newClientBox=id=>`<div class="row" style="margin:-6px 0 14px"><button type="button" class="btn sm" id="${id}Add">${ico('plus')}Novo cliente</button></div><div class="fs" id="${id}Box" hidden><h3>Novo cliente</h3>${inp(id+'nN','Nome','',{ac:'name',ph:'Pessoa ou empresa'})}${inp(id+'nP','Telefone / WhatsApp','',{t:'tel',mask:'phone',mono:1,ph:'(62) 99999-9999',ac:'tel-national'})}${inp(id+'nA','Endereço (opcional)','',{ph:'Rua, número, bairro'})}<div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn sm" id="${id}Cx">Cancelar</button><button type="button" class="btn pri sm" id="${id}Ok">Cadastrar e usar</button></div></div>`;
+function wireNewClient(id){
+ const box=$('#'+id+'Box'),hid=$('#'+id),t=$('#'+id+'T');if(!box)return;
+ const show=n=>{box.hidden=false;if(n!==undefined)$('#'+id+'nN').value=n;$('#'+id+'nN').focus()};
+ $('#'+id+'Add').onclick=()=>show(hid.value?'':t.value.trim());
+ $('#'+id+'Cx').onclick=()=>{box.hidden=true};
+ $('#'+id+'Ok').onclick=()=>{
+  const name=val('#'+id+'nN');if(!name)return fail('#'+id+'nN','Informe o nome.');
+  const ph=val('#'+id+'nP'),dg=ph.replace(/\D/g,'');if(ph&&dg.length<10)return fail('#'+id+'nP','Inclua o DDD e o número completo.');
+  const c={id:uid(),name,phone:ph,state:'DF',street:val('#'+id+'nA')};S.clients.push(c);save();
+  hid.value=c.id;t.value=c.name;clearErr(t);box.hidden=true;hid.dispatchEvent(new Event('change',{bubbles:true}));toast('Cliente cadastrado e selecionado.');
+ };
+}
 function wireCombo(box){
  const id=box.dataset.combo,hid=$('#'+id),t=$('#'+id+'T'),ul=$('#'+id+'U');let L=[],on=0;
  const close=()=>{ul.hidden=true;t.setAttribute('aria-expanded','false');t.removeAttribute('aria-activedescendant')};
@@ -764,7 +777,7 @@ function formAppt(clientId='',pre={},editId=''){
  const e=editId?byId(S.appts,editId):null;if(editId&&!e)return;
  const v=e||{clientId,date:day,time:'09:00',dur:60,mode:'onsite',warrantyDays:S.meta.warranty,...pre},durs=DURS.includes(v.dur||60)?DURS:[...DURS,v.dur].sort((a,b)=>a-b);
  openSheet({title:e?'Editar '+osNo(e):'Novo atendimento',sub:e?'':'OS '+String(S.meta.nextOs).padStart(4,'0'),body:
-  clientField('aClient',v.clientId)+sel('aEquip','Equipamento','',{box:'aEqBox'})+sel('aWar','Retorno em garantia?','',{box:'aWarBox'})+
+  clientField('aClient',v.clientId)+(e?'':newClientBox('aClient'))+sel('aEquip','Equipamento','',{box:'aEqBox'})+sel('aWar','Retorno em garantia?','',{box:'aWarBox'})+
   inp('aService','Serviço',v.service,{req:1,ph:'Ex.: Troca de SSD',a:'list="svL"'})+`<datalist id="svL">${[...new Set(S.appts.map(a=>a.service))].slice(-60).map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`+
   area('aProb','Problema relatado',v.problem,{ph:'Ex.: Desliga sozinho depois de 10 minutos'})+
   `<div class="fs"><h3>Quando e onde</h3><div class="g3">${inp('aDate','Data',v.date,{t:'date'})}${inp('aTime','Hora',v.time||'09:00',{t:'time'})}${sel('aDur','Duração',durs.map(d=>opt(d,durTxt(d),v.dur||60)).join(''))}</div>${seg('aMode','Local',MODES,v.mode||'onsite')}</div>
@@ -775,7 +788,7 @@ function formAppt(clientId='',pre={},editId=''){
  const costRows=e?[]:(pre.items||[]).filter(i=>i.c>0).map(i=>({desc:i.d,value:i.c*i.q,cat:CATS[0]})),exps=e?()=>[]:rowEd('#aExp',[{k:'desc',l:'Descrição',p:'Ex.: SSD 480 GB'},{k:'value',l:'Valor (R$)',m:'money'},{k:'cat',l:'Categoria',o:CATS}],costRows,'Adicionar gasto','ex');
  const warr=()=>{const cid=$('#aClient').value,l=activeWarr(cid,$('#aEquip').value,$('#aDate').value||day,editId),cur=$('#aWar').value||v.warrantyOf||'',old=byId(S.appts,v.warrantyOf);if(old&&old.clientId===cid&&!l.includes(old))l.push(old);$('#aWarBox').hidden=!l.length;$('#aWar').innerHTML=opt('','Não, é um serviço novo',cur)+l.map(a=>opt(a.id,`Sim, da ${osNo(a)}: ${a.service}${warrEnd(a)?' (até '+dbr(warrEnd(a))+')':''}`,cur)).join('')};
  const deps=()=>{const id=$('#aClient').value,eq=id?S.equips.filter(x=>x.clientId===id):[];$('#aEqBox').hidden=!eq.length;$('#aEquip').innerHTML=opt('','Nenhum',v.equipId)+eq.map(x=>opt(x.id,eqName(x),v.equipId)).join('');$('#aWar').innerHTML='';warr()};
- deps();$('#aClient').onchange=deps;$('#aEquip').onchange=warr;$('#aDate').onchange=warr;$('#aWar').onchange=()=>{if($('#aWar').value)$('#aValue').value='0,00'};
+ if(!e)wireNewClient('aClient');deps();$('#aClient').onchange=deps;$('#aEquip').onchange=warr;$('#aDate').onchange=warr;$('#aWar').onchange=()=>{if($('#aWar').value)$('#aValue').value='0,00'};
  if(!e)$('#aRep').onchange=()=>{$('#aRepBox').hidden=$('#aRep').value==='0'};
  $('#saveAppt').onclick=async()=>{
   if(!needClient('aClient'))return;
