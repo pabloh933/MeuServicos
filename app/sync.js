@@ -267,6 +267,12 @@ const Cloud = (() => {
     const n = pendingKeys().length, p = n ? plural(n, 'alteração a enviar', 'alterações a enviar') : '';
     return { ok: [n ? p : 'Sincronizado', 'cloud', 'ok'], sync: ['Sincronizando…', 'cloud', 'go'], wait: ['Aguardando a janela fechar', 'cloud', 'go'], offline: ['Sem internet' + (p ? ': ' + p : ''), 'cloudoff', 'warn'], login: ['Entre de novo', 'cloudoff', 'bad'], disk: ['Sem espaço no aparelho', 'cloudoff', 'bad'], quota: ['Limite diário da nuvem', 'cloudoff', 'warn'], error: ['Falha ao sincronizar', 'cloudoff', 'bad'], off: ['Conectando…', 'cloud', 'go'] }[state];
   }
+  async function wipeLocal() {
+    if (!await ask({ title: 'Apagar os dados deste aparelho?', text: 'A conta na nuvem não será alterada. Exporte um backup antes se houver algo que só existe aqui.', ok: 'Apagar', danger: 1 })) return;
+    dead = true; clearTimeout(timer); clearTimeout(quick); localStorage.removeItem('ms_data'); localStorage.removeItem('ms_photos'); localStorage.removeItem('ms_auth');
+    await Local.tx('photos', 'readwrite', s => { s.clear(); }); await Local.tx('kv', 'readwrite', s => { s.clear(); });
+    dirty = false; location.reload();
+  }
   function paint() {
     const [t, i, c] = info();
     document.querySelectorAll('.cloudbt').forEach(b => { b.dataset.s = c; b.setAttribute('aria-label', 'Nuvem: ' + t); b.title = t; b.innerHTML = ico(i) + `<span>${esc(t)}</span>`; });
@@ -274,7 +280,7 @@ const Cloud = (() => {
   }
   function panel() {
     if (!enabled) return openSheet({ title: 'Nuvem', body: '<p>Os dados estão só neste aparelho. Para usar no celular e no computador, quem cuida do app precisa ligar a nuvem no arquivo <b>config.js</b>.</p>', foot: `<button type="button" class="btn" onclick="closeSheet()">Fechar</button>` });
-    if (!auth || state === 'login') return openSheet({ title: 'Entrar na nuvem', sub: 'Use a mesma conta no celular e no computador', body: inp('clE', 'E-mail', auth ? auth.email : '', { t: 'email', ac: 'username', a: 'autocapitalize="none" spellcheck="false"' }) + inp('clP', 'Senha', '', { t: 'password', ac: 'current-password' }) + `<p class="small mute" id="clMsg" role="alert"></p><div class="row wrap">${btn('Esqueci a senha', 'Cloud.reset()', { c: 'sm' })}${auth ? btn('Sair desta conta', 'Cloud.logout()', { c: 'sm' }) : ''}</div>`, foot: `<button type="button" class="btn" onclick="closeSheet()">Cancelar</button><button type="button" class="btn pri" id="clGo" data-primary onclick="Cloud.login()">Entrar</button>` });
+    if (!auth || state === 'login') return openSheet({ title: 'Entrar na nuvem', sub: 'Use a mesma conta no celular e no computador', body: inp('clE', 'E-mail', auth ? auth.email : '', { t: 'email', ac: 'username', a: 'autocapitalize="none" spellcheck="false"' }) + inp('clP', 'Senha', '', { t: 'password', ac: 'current-password' }) + `<p class="small mute" id="clMsg" role="alert"></p><div class="row wrap">${btn('Esqueci a senha', 'Cloud.reset()', { c: 'sm' })}${auth ? btn('Sair desta conta', 'Cloud.logout()', { c: 'sm' }) : (S.meta.syncUid ? btn('Apagar dados deste aparelho', 'Cloud.wipeLocal()', { c: 'sm' }) : '')}</div>`, foot: `<button type="button" class="btn" onclick="closeSheet()">Cancelar</button><button type="button" class="btn pri" id="clGo" data-primary onclick="Cloud.login()">Entrar</button>` });
     openSheet({ title: 'Nuvem', sub: auth.email, body: `<p><b id="clSt" role="status"></b></p><p class="small mute" style="margin-top:8px">O app funciona sem internet. O que mudar é enviado quando a conexão voltar e aparece nos seus outros aparelhos.</p>`, foot: `<button type="button" class="btn" onclick="Cloud.logout()">Sair</button><button type="button" class="btn pri" data-primary onclick="closeSheet();Cloud.sync()">Sincronizar agora</button>` });
     $('#sheet').dataset.live = 1; paint();
   }
@@ -327,7 +333,7 @@ const Cloud = (() => {
   }
   // Um backup restaurado passa a valer para todos os aparelhos: mantém o vínculo com a nuvem.
   const tag = () => ({ syncGen: S.meta.syncGen, syncUid: S.meta.syncUid });
-  return { start, sync, changed, panel, login, reset, logout, paint, tag, get state() { return state; }, get on() { return enabled && !!auth; }, get enabled() { return enabled; }, pending: () => pendingKeys() };
+  return { start, sync, changed, panel, login, reset, logout, wipeLocal, paint, tag, get state() { return state; }, get on() { return enabled && !!auth; }, get enabled() { return enabled; }, pending: () => pendingKeys() };
 })();
 
 /* Só uma aba por vez usa os dados, para uma não apagar o que a outra gravou. */
