@@ -368,6 +368,7 @@ function migrate(){
  {const key=f=>[f.type,f.value,f.date,f.desc].join('|'),cash={},bank={};S.fin.forEach(f=>{if(f.mv&&f.xf){(f.pay==='cash'?cash:bank)[key(f)]=(f.pay==='cash'?cash:bank)[key(f)]||[];(f.pay==='cash'?cash:bank)[key(f)].push(f)}});
   const drop=new Set();Object.keys(bank).forEach(k=>{const [t,...r]=k.split('|'),ck=(t==='in'?'out':'in')+'|'+r.join('|'),n=(cash[ck]||[]).length,l=bank[k];if(cash[ck]&&l.length>n)l.sort((a,b)=>(a.xf===(cash[ck][0]||{}).xf?-1:0)-(b.xf===(cash[ck][0]||{}).xf?-1:0)).slice(n).forEach(f=>drop.add(f.id))});
   if(drop.size)S.fin=S.fin.filter(f=>!drop.has(f.id))}
+ S.appts.forEach(autoQuote);
  const def={warranty:90,quoteValid:15,followUp:3};for(const k in def)if(typeof S.meta[k]!=='number')S.meta[k]=def[k];
  S.appts.forEach(a=>{if(!STATUS[a.status])a.status=a.done?'done':'pending';if(a.status==='done'&&!a.doneDate)a.doneDate=a.date});
  S.quotes.forEach(q=>{q.items=(Array.isArray(q.items)?q.items:[]).map(i=>({d:i.d,q:Number(i.q)||1,v:Number(i.v)||0,c:Number(i.c)||0}))});
@@ -589,14 +590,26 @@ function clRows(){
 }
 
 /* ========== Orçamentos ========== */
+// Todo serviço concluído tem um registro em Orçamentos (para o controle visual). Se já veio de um orçamento, nada muda;
+// senão cria um registro automático, com id fixo (dois aparelhos criam o mesmo) e sempre igual à OS.
+function autoQuote(a){
+ if(!a||status(a)!=='done')return;
+ const ex=S.quotes.find(q=>q.apptId===a.id);if(ex&&!ex.auto)return;
+ let items=(a.items||[]).filter(i=>i&&i.d).map(i=>({d:i.d,q:Number(i.q)||1,v:Number(i.v)||0,c:Number(i.c)||0}));
+ if(!items.length)items=[{d:a.service||'Serviço',q:1,v:Number(a.value)||0,c:0}];
+ const sub=cents(items.reduce((n,i)=>n+i.v*i.q,0)),val=cents(Number(a.value)||0);let disc=0;
+ if(sub>val)disc=cents(sub-val);else if(val>sub)items.push({d:'Ajuste',q:1,v:cents(val-sub),c:0});
+ const q={id:'q-'+a.id,clientId:a.clientId,title:a.service||'Serviço',items,disc,discType:'R$',valid:'',note:'',date:a.doneDate||a.date,status:'ok',apptId:a.id,auto:1};
+ if(ex)Object.assign(ex,{clientId:q.clientId,title:q.title,items,disc,date:q.date});else S.quotes.push(q);
+}
 const qExp=q=>q.status==='open'&&q.valid&&q.valid<today();
 function setQF(k){qFilter=k;render()}
 function vQuotes(){
  logoJpeg();
- const F={open:['Em aberto',q=>q.status==='open'],ok:['Aprovados',q=>q.status==='ok'],no:['Recusados',q=>q.status==='no'],all:['Todos',()=>true]},l=S.quotes.filter(F[qFilter][1]).sort((a,b)=>b.date.localeCompare(a.date)),quiet=quietQuotes(),op=S.quotes.filter(F.open[1]);
+ const F={open:['Em aberto',q=>q.status==='open'],ok:['Aprovados',q=>q.status==='ok'],no:['Recusados',q=>q.status==='no'],done:['Concluídos',q=>{const a=byId(S.appts,q.apptId);return !!a&&status(a)==='done'}],all:['Todos',()=>true]},l=S.quotes.filter(F[qFilter][1]).sort((a,b)=>b.date.localeCompare(a.date)),quiet=quietQuotes(),op=S.quotes.filter(F.open[1]);
  return page('Orçamentos',op.length?brl(op.reduce((n,q)=>n+qTotal(q),0))+' em aberto':'Nada em aberto',newBtn('Novo orçamento'))+filters(Object.entries(F).map(([k,[t,f]])=>[k,t,S.quotes.filter(f).length]),qFilter,'setQF')+(l.map(q=>{
   const c=client(q.clientId),st=q.status,cost=qCost(q),disc=qDisc(q);
-  return `<section class="panel"><header><div class="grow"><h3>${esc(q.title)}</h3><span class="small mute">${esc(cname(q.clientId))} · ${dbr(q.date)}${q.valid?' · válido até '+dbr(q.valid):''}</span></div>${st==='ok'?chip('Aprovado','green'):st==='no'?chip('Recusado'):qExp(q)?chip('Vencido','red'):chip('Em aberto','blue')}</header><div class="tw"><table><tbody>${q.items.map(i=>`<tr><td>${esc(i.d)}</td><td class="num mute hide-m">${i.q} × ${brl(i.v)}</td><td class="num">${brl(i.v*i.q)}</td></tr>`).join('')}${disc?`<tr><td class="mute">Desconto</td><td class="hide-m"></td><td class="num">− ${brl(disc)}</td></tr>`:''}</tbody></table></div><div class="pad row sp wrap" style="border-top:1px solid var(--line)"><div><b class="n" style="font-size:18px">${brl(qTotal(q))}</b>${cost?`<div class="small mute">Lucro previsto <b class="n ${qTotal(q)<cost?'red':'green'}">${brl(qTotal(q)-cost)}</b> (só você vê)</div>`:''}${quiet.includes(q)?`<div class="small orange">Sem resposta há ${plural(daysBetween(q.sent||q.date,today()),'dia','dias')}</div>`:''}</div><div class="row wrap">${st==='open'&&c.id?sbtn('Aprovar e agendar',`approveQuote('${q.id}')`,'check','pri'):''}${sbtn('Imprimir',`printQuote('${q.id}')`,'print')}${sbtn('Enviar PDF',`sendQuotePdf('${q.id}')`,'msg')}${hasPhone(c)&&st!=='no'?quiet.includes(q)?sbtn('Lembrar',`sendQuote('${q.id}',true)`,'msg'):sbtn('Enviar',`sendQuote('${q.id}')`,'msg'):''}${st==='ok'&&byId(S.appts,q.apptId)?sbtn('Ver atendimento',`goAppt('${q.apptId}')`,'cal'):''}${menu('Mais opções',[hasPhone(c)&&['Enviar por WhatsApp',`sendQuote('${q.id}')`,'msg'],c.id&&['Editar',`formQuote('${q.id}')`,'edit'],st==='open'&&['Marcar como recusado',`setQ('${q.id}','no')`,'ban'],st==='no'&&['Reabrir',`setQ('${q.id}','open')`,'undo'],['Excluir',`delQuote('${q.id}')`,'trash','bad']])}</div></div></section>`}).join('')||`<section class="panel">${empty('Nenhum orçamento nesta lista.',btn('Criar orçamento','formQuote()',{i:'plus'}))}</section>`);
+  return `<section class="panel"><header><div class="grow"><h3>${esc(q.title)}</h3><span class="small mute">${esc(cname(q.clientId))} · ${dbr(q.date)}${q.valid?' · válido até '+dbr(q.valid):''}</span></div>${st==='ok'?(byId(S.appts,q.apptId)&&status(byId(S.appts,q.apptId))==='done'?chip('Concluído','green'):chip('Aprovado','green')):st==='no'?chip('Recusado'):qExp(q)?chip('Vencido','red'):chip('Em aberto','blue')}</header><div class="tw"><table><tbody>${q.items.map(i=>`<tr><td>${esc(i.d)}</td><td class="num mute hide-m">${i.q} × ${brl(i.v)}</td><td class="num">${brl(i.v*i.q)}</td></tr>`).join('')}${disc?`<tr><td class="mute">Desconto</td><td class="hide-m"></td><td class="num">− ${brl(disc)}</td></tr>`:''}</tbody></table></div><div class="pad row sp wrap" style="border-top:1px solid var(--line)"><div><b class="n" style="font-size:18px">${brl(qTotal(q))}</b>${cost?`<div class="small mute">Lucro previsto <b class="n ${qTotal(q)<cost?'red':'green'}">${brl(qTotal(q)-cost)}</b> (só você vê)</div>`:''}${quiet.includes(q)?`<div class="small orange">Sem resposta há ${plural(daysBetween(q.sent||q.date,today()),'dia','dias')}</div>`:''}</div><div class="row wrap">${st==='open'&&c.id?sbtn('Aprovar e agendar',`approveQuote('${q.id}')`,'check','pri'):''}${sbtn('Imprimir',`printQuote('${q.id}')`,'print')}${sbtn('Enviar PDF',`sendQuotePdf('${q.id}')`,'msg')}${hasPhone(c)&&st!=='no'?quiet.includes(q)?sbtn('Lembrar',`sendQuote('${q.id}',true)`,'msg'):sbtn('Enviar',`sendQuote('${q.id}')`,'msg'):''}${st==='ok'&&byId(S.appts,q.apptId)?sbtn('Ver atendimento',`goAppt('${q.apptId}')`,'cal'):''}${menu('Mais opções',[hasPhone(c)&&['Enviar por WhatsApp',`sendQuote('${q.id}')`,'msg'],c.id&&['Editar',`formQuote('${q.id}')`,'edit'],st==='open'&&['Marcar como recusado',`setQ('${q.id}','no')`,'ban'],st==='no'&&['Reabrir',`setQ('${q.id}','open')`,'undo'],['Excluir',`delQuote('${q.id}')`,'trash','bad']])}</div></div></section>`}).join('')||`<section class="panel">${empty('Nenhum orçamento nesta lista.',btn('Criar orçamento','formQuote()',{i:'plus'}))}</section>`);
 }
 
 /* ========== Financeiro ========== */
@@ -787,7 +800,7 @@ async function finish(id){
  if(!r)return;
  let pay='other';
  if(r==='ok'){const m=await ask({title:'Como o cliente pagou?',text:brl(rest)+' da '+osNo(a)+'.',ok:'Dinheiro',alt:'Na conta (Pix, cartão)',cancel:'Voltar'});if(!m)return;pay=m==='ok'?'cash':'other'}
- a.status='done';a.done=true;a.doneDate=today();
+ a.status='done';a.done=true;a.doneDate=today();autoQuote(a);
  if(r==='ok'){S.fin.push({id:uid(),type:'in',desc:apptLabel(id)+' (recebido)',value:rest,date:today(),apptId:id,pay});trimPend(id)}
  save();closeSheet();render();toast(osNo(a)+' concluída.');
 }
@@ -796,7 +809,7 @@ async function cancelAppt(id){const a=byId(S.appts,id);if(!a||!await ask({title:
 async function delAppt(id){
  const a=byId(S.appts,id),n=S.fin.filter(f=>f.apptId===id).length;
  if(!a||!await askDel('Excluir '+osNo(a)+'?',n?plural(n,'lançamento ligado a ela também será removido','lançamentos ligados a ela também serão removidos')+' do financeiro.':'Você poderá desfazer logo em seguida.'))return;
- const un=snapshot();PH=PH.filter(p=>p.a!==id);savePh();S.fin=S.fin.filter(f=>f.apptId!==id&&f.id!==a.finId);S.appts=S.appts.filter(x=>x.id!==id);S.appts.forEach(x=>{if(x.warrantyOf===id)x.warrantyOf=''});S.quotes.forEach(q=>{if(q.apptId===id){q.status='open';delete q.apptId}});save();closeSheet();render();toast('Atendimento excluído.',0,un);
+ const un=snapshot();PH=PH.filter(p=>p.a!==id);savePh();S.fin=S.fin.filter(f=>f.apptId!==id&&f.id!==a.finId);S.appts=S.appts.filter(x=>x.id!==id);S.appts.forEach(x=>{if(x.warrantyOf===id)x.warrantyOf=''});S.quotes=S.quotes.filter(q=>!(q.auto&&q.apptId===id));S.quotes.forEach(q=>{if(q.apptId===id){q.status='open';delete q.apptId}});save();closeSheet();render();toast('Atendimento excluído.',0,un);
 }
 function editAppt(id){formAppt('',{},id)}
 function formAppt(clientId='',pre={},editId=''){
@@ -846,7 +859,7 @@ function osItems(id,rd){
  const a=byId(S.appts,id);if(!a)return;
  a.items=rd().filter(r=>r.d||r.v).map(r=>({d:r.d||'Serviço',q:r.q||1,v:r.v||0,c:r.c||0}));
  if(a.items.length)a.value=cents(a.items.reduce((n,i)=>n+i.v*i.q,0));
- save();const k=$('#osKw'),t=$('#osTot');if(k)k.innerHTML=osKpi(a);if(t)t.textContent=brl(a.value);
+ autoQuote(a);save();const k=$('#osKw'),t=$('#osTot');if(k)k.innerHTML=osKpi(a);if(t)t.textContent=brl(a.value);
 }
 function openOS(id){
  const a=byId(S.appts,id);if(!a)return;
