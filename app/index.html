@@ -1082,7 +1082,8 @@ function logoJpeg(){
  return new Promise(ok=>{const im=new Image();im.onload=()=>{try{const cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0);logoJ={src,w:cv.width,h:cv.height,bin:atob(cv.toDataURL('image/jpeg',.92).split(',')[1])};ok(logoJ)}catch(e){ok(null)}};im.onerror=()=>ok(null);im.src=src});
 }
 function pdfQuote(d,logo){
- const W=595.28,H=841.89,M=40,NAVY='#0D1422',GREY='#5B6570',LIGHT='#8A94A0',pages=[];let ops,y;
+ // Medidas em px de CSS (igual ao papel impresso); a matriz 0,75 converte para pontos do PDF.
+ const W=793.7,H=1122.52,M=52.9,TOP=37.8,NAVY='#0D1422',GREY='#5B6570',LIGHT='#8A94A0',pages=[];let ops,y;
  const mc=document.createElement('canvas').getContext('2d'),n2=v=>(+v).toFixed(2),rgb=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(' ');
  const tw=(t,sz,b)=>{mc.font=(b?'bold ':'')+sz+'px Arial,Helvetica,sans-serif';return mc.measureText(t).width};
  const enc=t=>String(t).replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[−–—]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF]/g,'?').replace(/[\\()]/g,'\\$&');
@@ -1090,45 +1091,47 @@ function pdfQuote(d,logo){
  const rr=(x,Y,w,h,r)=>{r=Math.min(r,w/2,h/2);const k=r*.5523,f=(...a)=>a.map(n2).join(' ');return `${f(x+r,Y)} m ${f(x+w-r,Y)} l ${f(x+w-r+k,Y,x+w,Y+r-k,x+w,Y+r)} c ${f(x+w,Y+h-r)} l ${f(x+w,Y+h-r+k,x+w-r+k,Y+h,x+w-r,Y+h)} c ${f(x+r,Y+h)} l ${f(x+r-k,Y+h,x,Y+h-r+k,x,Y+h-r)} c ${f(x,Y+r)} l ${f(x,Y+r-k,x+r-k,Y,x+r,Y)} c h`};
  const rect=(x,t,w,h,fill,r=0)=>{const Y=H-t-h;ops.push(`${rgb(fill)} rg ${r?rr(x,Y,w,h,r)+' f':`${n2(x)} ${n2(Y)} ${n2(w)} ${n2(h)} re f`}`)};
  const line=(x1,t,x2,col,wd=.7)=>ops.push(`${rgb(col)} RG ${wd} w ${n2(x1)} ${n2(H-t)} m ${n2(x2)} ${n2(H-t)} l S`);
- const text=(t,x,base,sz,o={})=>{const w=tw(t,sz,o.b),X=o.al==='r'?x-w:o.al==='c'?x-w/2:x;ops.push(`BT /${o.b?'F2':'F1'} ${sz} Tf ${rgb(o.c||NAVY)} rg ${o.sp||0} Tc ${n2(X)} ${n2(H-base)} Td (${enc(t)}) Tj ET`)};
- const page=()=>{ops=[];pages.push(ops);STRANDS.forEach((c,i)=>rect(i*W/8,0,W/8+.5,6,c));y=34};
- const ensure=h=>{if(y+h>H-M){page();y=M;return true}return false};
+ const text=(t,x,base,sz,o={})=>{const w=tw(t,sz,o.b)+(o.sp||0)*String(t).length,X=o.al==='r'?x-w:o.al==='c'?x-w/2:x;ops.push(`BT /${o.b?'F2':'F1'} ${sz} Tf ${rgb(o.c||NAVY)} rg ${o.sp||0} Tc ${n2(X)} ${n2(H-base)} Td (${enc(t)}) Tj ET`)};
+ const page=()=>{ops=['.75 0 0 .75 0 0 cm'];pages.push(ops);STRANDS.forEach((c,i)=>rect(i*W/8,0,W/8+.5,7,c));y=7+TOP};
+ const ensure=h=>{if(y+h>H-M){page();y=7+TOP;return true}return false};
+ const bs=(top,lh,sz)=>top+lh/2+sz*.3465;
  page();
  // Cabeçalho
- let lx=M,hh=0;
- if(logo){const s=60/logo.h,iw=logo.w*s,Y=H-y-60;ops.push(`q ${rr(M,Y,iw,60,10)} W n ${n2(iw)} 0 0 60 ${n2(M)} ${n2(Y)} cm /Im1 Do Q`);lx=M+iw+16;hh=60}
- const rw=150,tx=W-M,mw=tx-rw-lx-8;let ty=y+14;
- wrap(d.biz,mw,16,1).forEach(l=>{text(l,lx,ty,16,{b:1});ty+=19});
- d.who.forEach(t=>wrap(t,mw,9.5).forEach(l=>{text(l,lx,ty,9.5,{c:GREY});ty+=13}));
- text('ORÇAMENTO',tx,y+16,19,{b:1,al:'r',sp:1});text('Emitido em '+d.date,tx,y+34,9.5,{c:GREY,al:'r'});if(d.valid)text('Válido até '+d.valid,tx,y+48,9.5,{c:GREY,al:'r'});
- y=Math.max(y+hh,ty-8,y+56)+12;line(M,y,W-M,'#DDE2E8',.8);y+=22;
+ const LH=1.45,R=W-M;let lx=M;
+ if(logo)lx=M+logo.w*(64/logo.h)+16;
+ const dtl=['Emitido em '+d.date,d.valid&&'Válido até '+d.valid].filter(Boolean),dtw=Math.max(tw('ORÇAMENTO',21,1)+.08*21*9,...dtl.map(t=>tw(t,11,1))),mw=R-dtw-16-lx;
+ const bl=wrap(d.biz,mw,19,1),wl=d.who.flatMap(t=>wrap(t,mw,11)),isH=bl.length*19*LH+2+wl.length*11*LH,dtH=21*LH+5+dtl.length*11*LH,hh=Math.max(logo?64:0,isH,dtH);
+ if(logo){const Y=H-(y+(hh-64)/2)-64,iw=logo.w*(64/logo.h);ops.push(`q ${rr(M,Y,iw,64,12)} W n ${n2(iw)} 0 0 64 ${n2(M)} ${n2(Y)} cm /Im1 Do Q`)}
+ let ty=y+(hh-isH)/2;bl.forEach(l=>{text(l,lx,bs(ty,19*LH,19),19,{b:1});ty+=19*LH});ty+=2;wl.forEach(l=>{text(l,lx,bs(ty,11*LH,11),11,{c:GREY});ty+=11*LH});
+ let dy=y+(hh-dtH)/2;text('ORÇAMENTO',R,bs(dy,21*LH,21),21,{b:1,al:'r',sp:1.68});dy+=21*LH+5;
+ dtl.forEach(l=>{const m=l.match(/^(.*? )(\d\d\/\d\d\/\d{4})$/);if(m){const wd=tw(m[2],11,1);text(m[2],R,bs(dy,11*LH,11),11,{b:1,al:'r'});text(m[1],R-wd,bs(dy,11*LH,11),11,{c:GREY,al:'r'})}else text(l,R,bs(dy,11*LH,11),11,{c:GREY,al:'r'});dy+=11*LH});
+ y+=hh+22.7;line(M,y,R,'#DDE2E8',1);y+=1;
  // Serviço
- text('SERVIÇO',M,y,8,{b:1,c:LIGHT,sp:1});y+=17;
- wrap(d.title,W-2*M,15,1).forEach(l=>{text(l,M,y,15,{b:1});y+=19});y+=6;
+ y+=26.5;text('SERVIÇO',M,bs(y,9.5*LH,9.5),9.5,{b:1,c:LIGHT,sp:.95});y+=9.5*LH+3;
+ wrap(d.title,W-2*M,19,1).forEach(l=>{text(l,M,bs(y,19*LH,19),19,{b:1});y+=19*LH});
  // Cliente
- const cl=wrap(d.cname,W-2*M-28,12,1),cx=d.clines.flatMap(t=>wrap(t,W-2*M-28,9.5)),ch=14+10+cl.length*15+cx.length*13+12;
- ensure(ch);rect(M,y,W-2*M,ch,'#F3F5F8',9);let cy=y+17;
- text('CLIENTE',M+14,cy,8,{b:1,c:LIGHT,sp:1});cy+=17;cl.forEach(l=>{text(l,M+14,cy,12,{b:1});cy+=15});cx.forEach(l=>{text(l,M+14,cy,9.5,{c:GREY});cy+=13});y+=ch+18;
+ y+=18.9;const cl=wrap(d.cname,W-2*M-28,14,1),cx=d.clines.flatMap(t=>wrap(t,W-2*M-28,11.5)),ch=22+9.5*LH+3+cl.length*14*LH+1+cx.length*11.5*LH;
+ ensure(ch);rect(M,y,W-2*M,ch,'#F3F5F8',12);let cy=y+11;
+ text('CLIENTE',M+14,bs(cy,9.5*LH,9.5),9.5,{b:1,c:LIGHT,sp:.95});cy+=9.5*LH+3;cl.forEach(l=>{text(l,M+14,bs(cy,14*LH,14),14,{b:1});cy+=14*LH});cy+=1;cx.forEach(l=>{text(l,M+14,bs(cy,11.5*LH,11.5),11.5,{c:GREY});cy+=11.5*LH});y+=ch;
  // Itens
- const R3=W-M-10,R2=W-M-100,R1=W-M-190,dw=R1-18-(M+44),head=()=>{rect(M,y,W-2*M,24,NAVY,6);const b=y+15.5,o={b:1,c:'#FFFFFF',sp:.6};text('ITEM',M+10,b,7.5,o);text('DESCRIÇÃO',M+44,b,7.5,o);text('QTDE',R1,b,7.5,{...o,al:'r'});text('VALOR UN.',R2,b,7.5,{...o,al:'r'});text('TOTAL',R3,b,7.5,{...o,al:'r'});y+=24};
- ensure(24+30);head();
- d.items.forEach((i,k)=>{const ls=wrap(i.d,dw,10),rh=Math.max(1,ls.length)*13+14;if(ensure(rh+4))head();
-  if(k%2)rect(M,y,W-2*M,rh,'#F7F8FA');const b=y+17;text(String(k+1),M+10,b,9,{c:LIGHT});ls.forEach((l,j)=>text(l,M+44,b+j*13,10));text(String(i.q),R1,b,10,{al:'r'});text(brl(i.v),R2,b,10,{al:'r'});text(brl(i.v*i.q),R3,b,10,{b:1,al:'r'});
-  y+=rh;line(M,y,W-M,'#E6EAEF',.6)});
+ y+=26.5;const TW=W-2*M,R3=R-10,R2=M+TW*.772-10,R1=M+TW*.56-10,dw=R1-24-(M+54),thH=18+9.5*LH,head=()=>{rect(M,y,TW,thH,NAVY,8);const b=bs(y+9,9.5*LH,9.5),o={b:1,c:'#FFFFFF',sp:.76};text('ITEM',M+10,b,9.5,o);text('DESCRIÇÃO',M+54,b,9.5,o);text('QTDE',R1,b,9.5,{...o,al:'r'});text('VALOR UN.',R2,b,9.5,{...o,al:'r'});text('TOTAL',R3,b,9.5,{...o,al:'r'});y+=thH};
+ ensure(thH+40);head();
+ d.items.forEach((i,k)=>{const ls=wrap(i.d,dw,12),rh=Math.max(1,ls.length)*12*LH+18+1;if(ensure(rh+4))head();
+  if(k%2)rect(M,y,TW,rh-1,'#F7F8FA');const b=bs(y+9,12*LH,12);text(String(k+1),M+10,b,12,{c:LIGHT});ls.forEach((l,j)=>text(l,M+54,b+j*12*LH,12));text(String(i.q),R1,b,12,{al:'r'});text(brl(i.v),R2,b,12,{al:'r'});text(brl(i.v*i.q),R3,b,12,{b:1,al:'r'});
+  y+=rh;line(M,y-.5,R,'#E6EAEF',1)});
  // Totais
- ensure(100);y+=16;const bx=W-M-250,bw=250;
- text('Subtotal',bx+10,y+8,10,{c:GREY});text(brl(d.sub),bx+bw-10,y+8,10,{al:'r'});y+=20;
- if(d.disc){text('Desconto',bx+10,y+8,10,{c:GREY});text(d.discTxt,bx+bw-10,y+8,10,{al:'r'});y+=20}
- y+=2;rect(bx,y,bw,36,NAVY,10);text('TOTAL',bx+14,y+23,10.5,{b:1,c:'#FFFFFF',sp:.8});text(brl(d.total),bx+bw-14,y+24,15,{b:1,c:'#FFFFFF',al:'r'});y+=36+22;
+ ensure(130);y+=22.7;const bx=R-270,bw=270,rl=(a,b)=>{text(a,bx+10,bs(y+5,12*LH,12),12,{c:GREY});text(b,bx+bw-10,bs(y+5,12*LH,12),12,{b:1,al:'r'});y+=12*LH+10};
+ rl('Subtotal',brl(d.sub));if(d.disc)rl('Desconto',d.discTxt);
+ y+=6;rect(bx,y,bw,50,NAVY,11);text('TOTAL',bx+14,bs(y+12,26,13),13,{c:'#FFFFFF',sp:.78});text(brl(d.total),bx+bw-14,bs(y+12,26,18),18,{b:1,c:'#FFFFFF',al:'r'});y+=50;
  // Observações
- if(d.note){const ls=wrap(d.note,W-2*M-28,10),oh=14+10+ls.length*14+8;ensure(oh+4);rect(M,y,W-2*M,oh,'#F3F5F8',9);let oy=y+17;text('OBSERVAÇÕES',M+14,oy,8,{b:1,c:LIGHT,sp:1});oy+=17;ls.forEach(l=>{text(l,M+14,oy,10);oy+=14});y+=oh+22}
+ if(d.note){y+=30.2;const ls=wrap(d.note,W-2*M-28,12),oh=22+9.5*LH+3+ls.length*12*LH;ensure(oh+4);rect(M,y,W-2*M,oh,'#F3F5F8',12);let oy=y+11;text('OBSERVAÇÕES',M+14,bs(oy,9.5*LH,9.5),9.5,{b:1,c:LIGHT,sp:.95});oy+=9.5*LH+3;ls.forEach(l=>{text(l,M+14,bs(oy,12*LH,12),12);oy+=12*LH});y+=oh}
  // Assinaturas
- ensure(90);y+=44;const sw=(W-2*M-44)/2;
- line(M,y,M+sw,NAVY,.8);line(W-M-sw,y,W-M,NAVY,.8);text(d.biz||'Prestador',M+sw/2,y+14,9,{c:GREY,al:'c'});text(d.cname||'Cliente',W-M-sw/2,y+14,9,{c:GREY,al:'c'});y+=44;
+ ensure(130);y+=90.7;const sw=(TW-44)/2;
+ line(M,y,M+sw,NAVY,1);line(R-sw,y,R,NAVY,1);text(d.biz||'Prestador',M+sw/2,bs(y+5,11*LH,11),11,{c:GREY,al:'c'});text(d.cname||'Cliente',R-sw/2,bs(y+5,11*LH,11),11,{c:GREY,al:'c'});y+=40;
  // Monta o arquivo
  const o=[],add=s=>(o.push(s),o.length),cat=add(''),pgs=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
  const im=logo?add(`<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bin.length} >>\nstream\n${logo.bin}\nendstream`):0;
- const kids=pages.map(p=>{const s=p.join('\n'),c=add(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);return add(`<< /Type /Page /Parent ${pgs} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${im?` /XObject << /Im1 ${im} 0 R >>`:''} >> /Contents ${c} 0 R >>`)});
+ const kids=pages.map(p=>{const s=p.join('\n'),c=add(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);return add(`<< /Type /Page /Parent ${pgs} 0 R /MediaBox [0 0 ${(W*.75).toFixed(2)} ${(H*.75).toFixed(2)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${im?` /XObject << /Im1 ${im} 0 R >>`:''} >> /Contents ${c} 0 R >>`)});
  o[cat-1]=`<< /Type /Catalog /Pages ${pgs} 0 R >>`;o[pgs-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
  let out='%PDF-1.4\n',off=[];o.forEach((s,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${s}\nendobj\n`});
  const xr=out.length;out+=`xref\n0 ${o.length+1}\n0000000000 65535 f \n${off.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${o.length+1} /Root ${cat} 0 R >>\nstartxref\n${xr}\n%%EOF`;
