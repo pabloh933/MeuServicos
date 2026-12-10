@@ -226,31 +226,31 @@ const Cloud = (() => {
   }
   const tooBig = new Set();
 
-  async function run() {
+  async function run(soEnvia) {
     if (!sh) {
       sh = await Local.get('sync');
       // Se os dados locais sumiram ou vieram de outro lugar, recomeça sem marcar nada como excluído.
       if (!sh || sh.uid !== auth.uid || sh.gen !== S.meta.syncGen) { sh = fresh(); }
     }
-    await pull();
-    if (fixOs()) { write(); repaint(); }
+    // Com uma janela aberta (ex.: OS) não mexe na tela, mas o que já foi salvo neste aparelho sobe para a nuvem.
+    if (!(soEnvia && sh.from)) { await pull(); if (fixOs()) { write(); repaint(); } }
     await push();
   }
   async function sync() {
     if (!enabled || !auth || !Local.ok || dead) return state;
     if (busy) { again = true; return busy; }
     clearTimeout(timer);
-    if (open()) { plan(4000); return state; }
+    const soEnvia = open();
     busy = (async () => {
       set('sync');
-      try { await run(); wait = 0; set('ok'); }
+      try { await run(soEnvia); wait = 0; set('ok'); }
       catch (e) {
         if (e.code === 'ENTRAR') set('login');
         else if (e.code === 'PAUSA') set('wait');
         else { wait = Math.min((wait || 10000) * 2, 300000); console.warn('sync', e.code, e.message); sh = e.code === 'DISCO' ? null : sh; set(e.code === 'REDE' ? 'offline' : e.code === 'DISCO' ? 'disk' : e.code === 'RESOURCE_EXHAUSTED' ? 'quota' : 'error'); }
       }
       busy = null;
-      if (again) { again = false; plan(1500); } else plan(state === 'wait' ? 4000 : wait || 30000);
+      if (again) { again = false; plan(1500); } else plan(state === 'wait' || soEnvia ? 4000 : wait || 30000);
       return state;
     })();
     return busy;
