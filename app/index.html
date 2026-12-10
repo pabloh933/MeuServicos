@@ -359,8 +359,13 @@ const validPhoto=p=>p&&/^[\w-]+$/.test(p.id)&&/^[\w-]+$/.test(p.a)&&(p.k==='a'||
 function migrate(){
  ['clients','appts','fin','quotes','equips'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
  if(!S.meta||typeof S.meta!=='object')S.meta={};
- // Uma vez: retiradas e entradas no caixa da versão antiga eram só de dinheiro. Passam a ser transferências com a conta.
- if(!S.meta.cashXf){S.meta.cashXf=1;const old=S.fin.filter(f=>f.mv&&f.pay==='cash'&&!f.xf);old.forEach(f=>{f.xf=uid();S.fin.push({id:uid(),type:f.type==='in'?'out':'in',desc:f.desc,value:f.value,date:f.date,pay:'bank',mv:true,xf:f.xf})});if(old.length)S.meta.cashXfN=old.length}
+ // Retiradas e entradas no caixa da versão antiga eram só de dinheiro: viram transferências com a conta.
+ // O par usa ids derivados do original, assim dois aparelhos que migram ao mesmo tempo geram o MESMO registro (sem duplicar).
+ S.fin.filter(f=>f.mv&&f.pay==='cash'&&!f.xf).forEach(f=>{f.xf=f.id;if(!S.fin.some(x=>x.id===f.id+'-c'))S.fin.push({id:f.id+'-c',type:f.type==='in'?'out':'in',desc:f.desc,value:f.value,date:f.date,pay:'bank',mv:true,xf:f.id})});
+ // Reparo: se uma versão anterior duplicou o lado "conta" de uma transferência, mantém só um por transferência.
+ {const key=f=>[f.type,f.value,f.date,f.desc].join('|'),cash={},bank={};S.fin.forEach(f=>{if(f.mv&&f.xf){(f.pay==='cash'?cash:bank)[key(f)]=(f.pay==='cash'?cash:bank)[key(f)]||[];(f.pay==='cash'?cash:bank)[key(f)].push(f)}});
+  const drop=new Set();Object.keys(bank).forEach(k=>{const [t,...r]=k.split('|'),ck=(t==='in'?'out':'in')+'|'+r.join('|'),n=(cash[ck]||[]).length,l=bank[k];if(cash[ck]&&l.length>n)l.sort((a,b)=>(a.xf===(cash[ck][0]||{}).xf?-1:0)-(b.xf===(cash[ck][0]||{}).xf?-1:0)).slice(n).forEach(f=>drop.add(f.id))});
+  if(drop.size)S.fin=S.fin.filter(f=>!drop.has(f.id))}
  const def={warranty:90,quoteValid:15,followUp:3};for(const k in def)if(typeof S.meta[k]!=='number')S.meta[k]=def[k];
  S.appts.forEach(a=>{if(!STATUS[a.status])a.status=a.done?'done':'pending';if(a.status==='done'&&!a.doneDate)a.doneDate=a.date});
  S.quotes.forEach(q=>{q.items=(Array.isArray(q.items)?q.items:[]).map(i=>({d:i.d,q:Number(i.q)||1,v:Number(i.v)||0,c:Number(i.c)||0}))});
