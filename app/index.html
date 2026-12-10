@@ -837,6 +837,17 @@ function formAppt(clientId='',pre={},editId=''){
 /* ========== Ordem de serviço ========== */
 function setOS(id,k,v){const a=byId(S.appts,id);if(a){a[k]=v;save()}}
 function setStatus(id,s){setOS(id,'status',s);openOS(id)}
+function osKpi(a){
+ const id=a.id,rest=restOf(a),ex=expOf(id),left=(a.items||[]).filter(i=>i.c>0&&!ex.some(f=>f.item===i.d)).reduce((t,i)=>t+i.c*i.q,0);
+ return `<div class="kpi"><div><small>Data</small><b>${dbr(a.date).slice(0,5)} ${esc(a.time||'')}</b></div><div><small>Valor</small><b>${brl(a.value)}</b></div><div><small>A receber</small><b class="${rest>0.005?'orange':''}">${brl(rest)}</b></div><div><small>Lucro previsto</small><b>${brl(Number(a.value||0)-sum(ex)-left)}</b></div></div>${left?`<p class="small mute" style="margin:-6px 0 12px">O lucro já desconta ${brl(left)} em peças do orçamento ainda não lançadas.</p>`:''}`;
+}
+// Serviços da OS: o que for digitado aqui já vale para o valor da OS e para a nota impressa.
+function osItems(id,rd){
+ const a=byId(S.appts,id);if(!a)return;
+ a.items=rd().filter(r=>r.d||r.v).map(r=>({d:r.d||'Serviço',q:r.q||1,v:r.v||0,c:r.c||0}));
+ if(a.items.length)a.value=cents(a.items.reduce((n,i)=>n+i.v*i.q,0));
+ save();const k=$('#osKw'),t=$('#osTot');if(k)k.innerHTML=osKpi(a);if(t)t.textContent=brl(a.value);
+}
 function openOS(id){
  const a=byId(S.appts,id);if(!a)return;
  const eqs=S.equips.filter(x=>x.clientId===a.clientId),w=warrEnd(a),of=byId(S.appts,a.warrantyOf),c=client(a.clientId),s=status(a),open=isOpen(a),rest=restOf(a),ex=expOf(id),pn=pendOf(id),n=PH.filter(p=>p.a===id).length;
@@ -845,8 +856,9 @@ function openOS(id){
  const sig=(k,l)=>`<div class="f"><span class="lb">${l}</span><div class="sig">${a[k]?`<img alt="Assinatura" src="${esc(a[k].d)}"><span class="small mute">${esc(a[k].name||'')} · ${dbr(a[k].at)}</span>`:''}${sbtn(a[k]?'Assinar de novo':'Colher assinatura',`signOS('${id}','${k}')`,'edit')}</div></div>`;
  openSheet({wide:1,live:1,title:`<span class="mono">${osNo(a)}</span> ${stChip(a)}`,sub:esc(cname(a.clientId))+' — '+esc(a.service),body:
   (open?`<div class="flow" role="radiogroup" aria-label="Situação">${flow.map((k,i)=>`<button type="button" role="radio" aria-checked="${k===s}" class="${flow.indexOf(s)>i?'past':''}" onclick="setStatus('${id}','${k}')">${STATUS[k].replace('Pronto para retirar','Pronto').replace('Em diagnóstico','Diagnóstico')}</button>`).join('')}</div>`:'')+
-  `<div class="kpi"><div><small>Data</small><b>${dbr(a.date).slice(0,5)} ${esc(a.time||'')}</b></div><div><small>Valor</small><b>${brl(a.value)}</b></div><div><small>A receber</small><b class="${rest>0.005?'orange':''}">${brl(rest)}</b></div><div><small>Lucro previsto</small><b>${brl(Number(a.value||0)-sum(ex)-left)}</b></div></div>${left?`<p class="small mute" style="margin:-6px 0 12px">O lucro já desconta ${brl(left)} em peças do orçamento ainda não lançadas.</p>`:''}${of?`<p class="orange" style="margin-bottom:10px">Retorno em garantia da ${osNo(of)}.</p>`:''}${w?`<p class="${w>=today()?'green':'mute'}" style="margin-bottom:10px">${w>=today()?'Em garantia até':'Garantia encerrada em'} ${dbr(w)}.</p>`:''}
+  `<div id="osKw">${osKpi(a)}</div>${of?`<p class="orange" style="margin-bottom:10px">Retorno em garantia da ${osNo(of)}.</p>`:''}${w?`<p class="${w>=today()?'green':'mute'}" style="margin-bottom:10px">${w>=today()?'Em garantia até':'Garantia encerrada em'} ${dbr(w)}.</p>`:''}
   <div class="row wrap" style="margin-bottom:18px">${sbtn('Gasto',`formExpense('${id}')`,'minus')}${rest>0.005&&s!=='cancel'?sbtn('Receber',`formReceive('${id}')`,'cash'):''}${waBtn(a)}${sbtn('Fotos'+(n?' ('+n+')':''),`photos('${id}')`,'cam')}${sbtn('Imprimir',`printOS('${id}')`,'print')}${recd(id)>0?sbtn('Recibo',`receipt('${id}')`,'rec'):''}${c.id?sbtn('Cliente',`clientDetail('${c.id}')`,'users'):''}</div>
+  <div class="fs"><h3>Itens</h3><p class="small mute" style="margin-bottom:10px">O custo serve só para calcular seu lucro. O cliente não vê.</p><div id="osItems"></div><div class="row" style="justify-content:space-between;margin:-4px 0 8px"><span class="mute">Total da OS</span><b class="mono" id="osTot">${brl(a.value)}</b></div><p class="small mute" style="margin-bottom:10px">O que você colocar aqui aparece na nota impressa e já atualiza o valor da OS.</p></div>
   <div class="fs"><h3>Atendimento técnico</h3><div class="two">${tx('problem','Problema relatado')}${tx('diag','Diagnóstico')}${tx('solution','Solução aplicada')}${whole('os_worked','Tempo trabalhado',a.worked||'',{suf:'<span>min</span>',a:`oninput="setOS('${id}','worked',parseInt(this.value)||0)"`})}</div></div>
   <div class="fs"><h3>Entrada do equipamento</h3><div class="two">${eqs.length?sel('os_eq','Equipamento',opt('','Nenhum',a.equipId)+eqs.map(x=>opt(x.id,eqName(x),a.equipId)).join(''),{a:`onchange="setOS('${id}','equipId',this.value)"`}):c.id?`<div class="f"><span class="lb">Equipamento</span>${sbtn('Cadastrar equipamento',`formEquip('${c.id}','','${id}')`,'plus')}</div>`:''}${seg('os_wipe','Pode apagar os dados?',{'':'Não perguntado',no:'Não',yes:'Sim'},a.wipe||'')}${tx('condition','Estado do aparelho','Ex.: tampa riscada, tecla solta')}${tx('accessories','Acessórios deixados','Ex.: carregador, mochila')}</div></div>
   ${ex.length||pn.length?`<div class="fs"><h3>Gastos e parcelas</h3><div class="panel tw"><table><tbody>${ex.map(f=>`<tr><td class="n mute">${dbr(f.date)}</td><td>${esc(f.desc)}</td><td class="num red">− ${brl(f.value)}</td><td>${ibtn('Excluir gasto',`delFin('${f.id}','${id}')`,'trash')}</td></tr>`).join('')}${pn.map(f=>`<tr><td class="n mute">${dbr(f.date)}</td><td>Parcela a receber</td><td class="num">${brl(f.value)}</td><td>${ibtn('Marcar como recebida',`receive('${f.id}','${id}')`,'check')}</td></tr>`).join('')}</tbody></table></div></div>`:''}
@@ -854,6 +866,7 @@ function openOS(id){
   foot:`<div class="left row">${menu('Mais opções',[['Editar agendamento',`editAppt('${id}')`,'edit'],open&&['Cancelar atendimento',`cancelAppt('${id}')`,'ban'],['Excluir',`delAppt('${id}')`,'trash','bad']]).replace('class="menu"','class="menu upm"')}<span class="small mute">Salva sozinho</span></div>${open?btn('Concluir OS',`finish('${id}')`,{c:'pri',i:'check'}):btn('Reabrir OS',`reopenAppt('${id}')`,{i:'undo'})}`});
  const cur=$('.flow [aria-checked=true]');if(cur)cur.parentNode.scrollLeft=cur.offsetLeft-cur.parentNode.offsetLeft-60;
  $('#os_wipe').onchange=()=>setOS(id,'wipe',$('#os_wipe').value);
+ const rd=rowEd('#osItems',[{k:'d',l:'Descrição',p:'Ex.: Instalação de rede'},{k:'q',l:'Qtd.',m:'int'},{k:'c',l:'Custo un.',m:'money'},{k:'v',l:'Venda un.',m:'money'}],(a.items||[]).map(i=>({...i})),'Adicionar serviço','',()=>osItems(id,rd));
 }
 function signOS(id,k){
  const a=byId(S.appts,id),isIn=k==='sigIn';
