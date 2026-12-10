@@ -905,6 +905,7 @@ const OS_CSS=`.sg img{display:block;max-height:16mm;max-width:100%;margin:0 auto
 // Ordem de serviço como nota final: exatamente o mesmo modelo do orçamento.
 function printOS(id){
  const a=byId(S.appts,id);if(!a)return;
+ if(touchDev())return pdfOS(id);
  const c=client(a.clientId),d=issuer(),w=warrEnd(a),eq=byId(S.equips,a.equipId);
  const cl=[c.phone,c.email,c.doc&&'CPF/CNPJ: '+c.doc,clientAddr(c,1)].filter(Boolean);
  let items=(a.items||[]).filter(i=>i&&i.d).map(i=>({d:i.d,q:Number(i.q)||1,v:Number(i.v)||0}));
@@ -1063,6 +1064,7 @@ function quoteDoc(q){
 const STRANDS=['#F28C28','#F28C28','#2E9E5B','#2F7DD1','#2F7DD1','#2E9E5B','#8A5A34','#8A5A34'];
 function printQuote(id){
  const q=byId(S.quotes,id);if(!q)return;
+ if(touchDev())return pdfQuoteShare(id);
  const d=quoteDoc(q),logo=logoOk()?S.meta.logo:'';
  const rows=d.items.map((i,k)=>`<tr><td class="n">${k+1}</td><td>${esc(i.d)}</td><td class="r">${i.q}</td><td class="r">${brl(i.v)}</td><td class="r"><b>${brl(i.v*i.q)}</b></td></tr>`).join('');
  printDoc('Orçamento - '+esc(d.cname||d.title),`${docHead(d,'ORÇAMENTO',['Emitido em <b>'+d.date+'</b>',d.valid&&'Válido até <b>'+d.valid+'</b>'])}
@@ -1099,12 +1101,12 @@ function pdfQuote(d,logo){
  // Cabeçalho
  const LH=1.45,R=W-M;let lx=M;
  if(logo)lx=M+logo.w*(64/logo.h)+16;
- const dtl=['Emitido em '+d.date,d.valid&&'Válido até '+d.valid].filter(Boolean),dtw=Math.max(tw('ORÇAMENTO',21,1)+.08*21*9,...dtl.map(t=>tw(t,11,1))),mw=R-dtw-16-lx;
+ const H1=d.h1||'ORÇAMENTO',dtl=(d.dtl||['Emitido em '+d.date,d.valid&&'Válido até '+d.valid]).filter(Boolean),dtw=Math.max(tw(H1,21,1)+.08*21*H1.length,...dtl.map(t=>tw(t,11,1))),mw=R-dtw-16-lx;
  const bl=wrap(d.biz,mw,19,1),wl=d.who.flatMap(t=>wrap(t,mw,11)),isH=bl.length*19*LH+2+wl.length*11*LH,dtH=21*LH+5+dtl.length*11*LH,hh=Math.max(logo?64:0,isH,dtH);
  if(logo){const Y=H-(y+(hh-64)/2)-64,iw=logo.w*(64/logo.h);ops.push(`q ${rr(M,Y,iw,64,12)} W n ${n2(iw)} 0 0 64 ${n2(M)} ${n2(Y)} cm /Im1 Do Q`)}
  let ty=y+(hh-isH)/2;bl.forEach(l=>{text(l,lx,bs(ty,19*LH,19),19,{b:1});ty+=19*LH});ty+=2;wl.forEach(l=>{text(l,lx,bs(ty,11*LH,11),11,{c:GREY});ty+=11*LH});
- let dy=y+(hh-dtH)/2;text('ORÇAMENTO',R,bs(dy,21*LH,21),21,{b:1,al:'r',sp:1.68});dy+=21*LH+5;
- dtl.forEach(l=>{const m=l.match(/^(.*? )(\d\d\/\d\d\/\d{4})$/);if(m){const wd=tw(m[2],11,1);text(m[2],R,bs(dy,11*LH,11),11,{b:1,al:'r'});text(m[1],R-wd,bs(dy,11*LH,11),11,{c:GREY,al:'r'})}else text(l,R,bs(dy,11*LH,11),11,{c:GREY,al:'r'});dy+=11*LH});
+ let dy=y+(hh-dtH)/2;text(H1,R,bs(dy,21*LH,21),21,{b:1,al:'r',sp:1.68});dy+=21*LH+5;
+ dtl.forEach(l=>{const m=l.match(/^(.*? )(\S+)$/);if(m){const wd=tw(m[2],11,1);text(m[2],R,bs(dy,11*LH,11),11,{b:1,al:'r'});text(m[1],R-wd,bs(dy,11*LH,11),11,{c:GREY,al:'r'})}else text(l,R,bs(dy,11*LH,11),11,{c:GREY,al:'r'});dy+=11*LH});
  y+=hh+22.7;line(M,y,R,'#DDE2E8',1);y+=1;
  // Serviço
  y+=26.5;text('SERVIÇO',M,bs(y,9.5*LH,9.5),9.5,{b:1,c:LIGHT,sp:.95});y+=9.5*LH+3;
@@ -1121,17 +1123,19 @@ function pdfQuote(d,logo){
   y+=rh;line(M,y-.5,R,'#E6EAEF',1)});
  // Totais
  ensure(130);y+=22.7;const bx=R-270,bw=270,rl=(a,b)=>{text(a,bx+10,bs(y+5,12*LH,12),12,{c:GREY});text(b,bx+bw-10,bs(y+5,12*LH,12),12,{b:1,al:'r'});y+=12*LH+10};
- rl('Subtotal',brl(d.sub));if(d.disc)rl('Desconto',d.discTxt);
+ if(d.disc||!d.os)rl('Subtotal',brl(d.sub));if(d.disc)rl(d.discLabel||'Desconto',d.discTxt);
  y+=6;rect(bx,y,bw,50,NAVY,11);text('TOTAL',bx+14,bs(y+12,26,13),13,{c:'#FFFFFF',sp:.78});text(brl(d.total),bx+bw-14,bs(y+12,26,18),18,{b:1,c:'#FFFFFF',al:'r'});y+=50;
  // Observações
  if(d.note){y+=30.2;const ls=wrap(d.note,W-2*M-28,12),oh=22+9.5*LH+3+ls.length*12*LH;ensure(oh+4);rect(M,y,W-2*M,oh,'#F3F5F8',12);let oy=y+11;text('OBSERVAÇÕES',M+14,bs(oy,9.5*LH,9.5),9.5,{b:1,c:LIGHT,sp:.95});oy+=9.5*LH+3;ls.forEach(l=>{text(l,M+14,bs(oy,12*LH,12),12);oy+=12*LH});y+=oh}
  // Assinaturas
  ensure(130);y+=90.7;const sw=(TW-44)/2;
+ if(d.sig){const k=Math.min(60.5/d.sig.h,(sw-20)/d.sig.w),iw=d.sig.w*k,ih=d.sig.h*k,Y=H-(y-ih-4)-ih;ops.push(`q ${n2(iw)} 0 0 ${n2(ih)} ${n2(R-sw/2-iw/2)} ${n2(Y)} cm /Im2 Do Q`)}
  line(M,y,M+sw,NAVY,1);line(R-sw,y,R,NAVY,1);text(d.biz||'Prestador',M+sw/2,bs(y+5,11*LH,11),11,{c:GREY,al:'c'});text(d.cname||'Cliente',R-sw/2,bs(y+5,11*LH,11),11,{c:GREY,al:'c'});y+=40;
  // Monta o arquivo
  const o=[],add=s=>(o.push(s),o.length),cat=add(''),pgs=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
  const im=logo?add(`<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bin.length} >>\nstream\n${logo.bin}\nendstream`):0;
- const kids=pages.map(p=>{const s=p.join('\n'),c=add(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);return add(`<< /Type /Page /Parent ${pgs} 0 R /MediaBox [0 0 ${(W*.75).toFixed(2)} ${(H*.75).toFixed(2)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${im?` /XObject << /Im1 ${im} 0 R >>`:''} >> /Contents ${c} 0 R >>`)});
+ const im2=d.sig?add(`<< /Type /XObject /Subtype /Image /Width ${d.sig.w} /Height ${d.sig.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${d.sig.bin.length} >>\nstream\n${d.sig.bin}\nendstream`):0;
+ const kids=pages.map(p=>{const s=p.join('\n'),c=add(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);return add(`<< /Type /Page /Parent ${pgs} 0 R /MediaBox [0 0 ${(W*.75).toFixed(2)} ${(H*.75).toFixed(2)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${im||im2?` /XObject << ${im?`/Im1 ${im} 0 R `:''}${im2?`/Im2 ${im2} 0 R `:''}>>`:''} >> /Contents ${c} 0 R >>`)});
  o[cat-1]=`<< /Type /Catalog /Pages ${pgs} 0 R >>`;o[pgs-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
  let out='%PDF-1.4\n',off=[];o.forEach((s,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${s}\nendobj\n`});
  const xr=out.length;out+=`xref\n0 ${o.length+1}\n0000000000 65535 f \n${off.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${o.length+1} /Root ${cat} 0 R >>\nstartxref\n${xr}\n%%EOF`;
@@ -1139,6 +1143,26 @@ function pdfQuote(d,logo){
  return new Blob([u],{type:'application/pdf'});
 }
 // Envia o PDF pelo WhatsApp: no celular abre o menu de compartilhar já com o arquivo; no computador baixa o PDF e abre a conversa.
+const imgJpeg=src=>new Promise(ok=>{if(!src)return ok(null);const im=new Image();im.onload=()=>{try{const cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0);ok({w:cv.width,h:cv.height,bin:atob(cv.toDataURL('image/jpeg',.92).split(',')[1])})}catch(e){ok(null)}};im.onerror=()=>ok(null);im.src=src});
+// Dados da ordem de serviço para o PDF (mesmo conteúdo de printOS).
+function osDoc(a){
+ const c=client(a.clientId),w=warrEnd(a),eq=byId(S.equips,a.equipId);
+ let items=(a.items||[]).filter(i=>i&&i.d).map(i=>({d:i.d,q:Number(i.q)||1,v:Number(i.v)||0}));
+ if(!items.length)items=[{d:a.service||'Serviço',q:1,v:Number(a.value)||0}];
+ const sub=cents(items.reduce((n,i)=>n+i.v*i.q,0)),tot=cents(Number(a.value)||0),diff=cents(sub-tot);
+ const obs=[eq?'Equipamento: '+eqName(eq)+(eq.serial?' · Nº de série: '+eq.serial:''):'',a.solution&&'Solução: '+a.solution,a.note&&a.note!==items.map(i=>i.d).join('; ')?a.note:'',Number(a.warrantyDays)>0&&!a.hideWarr?'Garantia: '+a.warrantyDays+' dias'+(w?', até '+dbr(w):' a partir da conclusão'):''].filter(Boolean).join('\n');
+ const dn=a.doneDate&&a.done?dbr(a.doneDate):'';
+ return {...issuer(),os:1,h1:'ORDEM DE SERVIÇO',dtl:['Nº '+osNum(a),'Data '+dbr(a.date),dn&&'Concluída em '+dn],title:a.service||'Serviço',cname:c.name||'',clines:[c.phone,c.email,c.doc&&'CPF/CNPJ: '+c.doc,clientAddr(c,1)].filter(Boolean),items,sub,disc:Math.abs(diff)>0.005?Math.abs(diff):0,discLabel:diff>0?'Desconto':'Acréscimo',discTxt:(diff>0?'- ':'+ ')+brl(Math.abs(diff)),total:tot,note:obs};
+}
+// No celular a impressão do navegador põe margens e rodapé próprios: aqui o PDF é gerado igual ao papel e vai para o menu de compartilhar.
+const touchDev=()=>matchMedia('(pointer:coarse)').matches;
+async function shareDoc(blob,name,title){
+ const file=new File([blob],name,{type:'application/pdf'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title});return}catch(e){if(e.name==='AbortError')return}}
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);toast('PDF baixado.');
+}
+async function pdfOS(id){const a=byId(S.appts,id);if(!a)return;const d=osDoc(a);d.sig=a.sigOut&&await imgJpeg(a.sigOut.d);await shareDoc(pdfQuote(d,await logoJpeg()),(osNo(a)+' - '+(d.cname||d.title)).replace(/[\\/:*?"<>|]/g,'')+'.pdf',osNo(a))}
+async function pdfQuoteShare(id){const q=byId(S.quotes,id);if(!q)return;const d=quoteDoc(q);await shareDoc(pdfQuote(d,await logoJpeg()),('Orcamento - '+(d.cname||d.title)).replace(/[\\/:*?"<>|]/g,'')+'.pdf','Orçamento')}
 async function sendQuotePdf(id){
  const q=byId(S.quotes,id);if(!q)return;
  const d=quoteDoc(q),logo=await logoJpeg(),blob=pdfQuote(d,logo),name='Orcamento - '+(d.cname||d.title).replace(/[\\/:*?"<>|]/g,'')+'.pdf',file=new File([blob],name,{type:'application/pdf'});
