@@ -363,7 +363,7 @@ function migrate(){
  if(!S.meta||typeof S.meta!=='object')S.meta={};
  // Retiradas e entradas no caixa da versão antiga eram só de dinheiro: viram transferências com a conta.
  // O par usa ids derivados do original, assim dois aparelhos que migram ao mesmo tempo geram o MESMO registro (sem duplicar).
- S.fin.filter(f=>f.mv&&f.pay==='cash'&&!f.xf).forEach(f=>{f.xf=f.id;if(!S.fin.some(x=>x.id===f.id+'-c'))S.fin.push({id:f.id+'-c',type:f.type==='in'?'out':'in',desc:f.desc,value:f.value,date:f.date,pay:'bank',mv:true,xf:f.id})});
+ S.fin.filter(f=>f.mv&&f.pay==='cash'&&!f.xf&&!f.adj).forEach(f=>{f.xf=f.id;if(!S.fin.some(x=>x.id===f.id+'-c'))S.fin.push({id:f.id+'-c',type:f.type==='in'?'out':'in',desc:f.desc,value:f.value,date:f.date,pay:'bank',mv:true,xf:f.id})});
  // Reparo: se uma versão anterior duplicou o lado "conta" de uma transferência, mantém só um por transferência.
  {const key=f=>[f.type,f.value,f.date,f.desc].join('|'),cash={},bank={};S.fin.forEach(f=>{if(f.mv&&f.xf){(f.pay==='cash'?cash:bank)[key(f)]=(f.pay==='cash'?cash:bank)[key(f)]||[];(f.pay==='cash'?cash:bank)[key(f)].push(f)}});
   const drop=new Set();Object.keys(bank).forEach(k=>{const [t,...r]=k.split('|'),ck=(t==='in'?'out':'in')+'|'+r.join('|'),n=(cash[ck]||[]).length,l=bank[k];if(cash[ck]&&l.length>n)l.sort((a,b)=>(a.xf===(cash[ck][0]||{}).xf?-1:0)-(b.xf===(cash[ck][0]||{}).xf?-1:0)).slice(n).forEach(f=>drop.add(f.id))});
@@ -623,7 +623,7 @@ function formCashMove(){
  const hint=()=>{const t=$('#mT').value;$('#mAdj').hidden=t!=='adj';$('#mHint').textContent=t==='dep'?'O valor sai de Em dinheiro e entra em Na conta. O total não muda.':t==='saq'?'O valor sai de Na conta e entra em Em dinheiro. O total não muda.':'Use para informar quanto você já tinha antes de usar o app. Não conta como entrada nem como gasto.'};
  $('#mT').onchange=hint;hint();
  $('#saveMv').onclick=()=>{const t=$('#mT').value,value=num('#mV'),date=$('#mDate').value||today();if(!(value>0))return fail('#mV','Informe um valor maior que zero.');
-  const xf=t==='adj'?'':uid(),mk=(type,pay,desc)=>({id:uid(),type,desc,value,date,pay,mv:true,...(xf?{xf}:{})});
+  const xf=t==='adj'?'':uid(),mk=(type,pay,desc)=>({id:uid(),type,desc,value,date,pay,mv:true,...(xf?{xf}:{adj:1})});
   if(t==='dep'){const d=val('#mDesc')||'Depósito na conta';S.fin.push(mk('out','cash',d),mk('in','bank',d))}
   else if(t==='saq'){const d=val('#mDesc')||'Saque da conta';S.fin.push(mk('out','bank',d),mk('in','cash',d))}
   else S.fin.push(mk($('#mD').value,$('#mW').value,val('#mDesc')||'Acerto de saldo'));
