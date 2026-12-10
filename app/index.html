@@ -402,7 +402,7 @@ const modeIco={onsite:'pin',remote:'pc',shop:'tool'};
 const btn=(t,js,o={})=>`<button type="button" class="btn ${o.c||''}" onclick="${js}" ${o.id?`id="${o.id}"`:''}>${o.i?ico(o.i):''}${t}</button>`;
 const sbtn=(t,js,i,c='')=>btn(t,js,{i,c:'sm '+c});
 const ibtn=(label,js,i,c='sm bare')=>`<button type="button" class="btn ic ${c}" onclick="${js}" aria-label="${esc(label)}" title="${esc(label)}">${ico(i)}</button>`;
-const menu=(label,items)=>`<details class="menu"><summary class="btn ic sm" role="button" aria-label="${esc(label)}" title="${esc(label)}">${ico('dots')}</summary><div class="pop">${items.filter(Boolean).map(([t,js,i,c])=>`<button type="button" class="${c||''}" onclick="${js}">${ico(i)}${t}</button>`).join('')}</div></details>`;
+const menu=(label,items)=>!items.some(Boolean)?'':`<details class="menu"><summary class="btn ic sm" role="button" aria-label="${esc(label)}" title="${esc(label)}">${ico('dots')}</summary><div class="pop">${items.filter(Boolean).map(([t,js,i,c])=>`<button type="button" class="${c||''}" onclick="${js}">${ico(i)}${t}</button>`).join('')}</div></details>`;
 const chip=(t,c)=>`<span class="st ${c||''}">${esc(t)}</span>`;
 const stChip=a=>chip(STATUS[status(a)],STCOLOR[status(a)]);
 const opt=(v,t,cur)=>`<option value="${esc(v)}" ${String(v)===String(cur??'')?'selected':''}>${esc(t)}</option>`;
