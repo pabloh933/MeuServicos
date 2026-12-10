@@ -260,6 +260,8 @@ const osNo=a=>'OS '+osNum(a);
 const eqName=e=>[e.type,e.model].filter(Boolean).join(' ');
 const clientAppts=id=>S.appts.filter(a=>a.clientId===id);
 const completed=id=>clientAppts(id).filter(a=>status(a)==='done');
+// Lucro do cliente: o que recebeu menos os gastos ligados aos serviços dele (mesma conta do relatório "Lucro por cliente"), mais lançamentos avulsos dele.
+const clientProfit=id=>cents(S.appts.filter(a=>a.clientId===id).reduce((n,a)=>n+recd(a.id)-sum(expOf(a.id)),0)+S.fin.filter(f=>!f.pend&&!f.mv&&!f.apptId&&f.clientId===id).reduce((n,f)=>n+(f.type==='in'?1:-1)*Number(f.value||0),0));
 const clientRevenue=id=>completed(id).reduce((n,a)=>n+Number(a.value||0),0)+S.fin.filter(f=>f.type==='in'&&!f.pend&&!f.apptId&&f.clientId===id).reduce((n,f)=>n+Number(f.value||0),0);
 const clientAddr=(c,full)=>[c.street,c.number,full&&c.complement,c.neighborhood,c.city,c.state,full&&c.cep].filter(Boolean).join(', ');
 const apptLabel=id=>{const a=byId(S.appts,id);return a?cname(a.clientId)+' — '+a.service:''};
@@ -583,7 +585,7 @@ function osRows(){
 function vClientes(){return page('Clientes',plural(S.clients.length,'cadastrado','cadastrados'),newBtn('Novo cliente'))+findBox('clQ','Buscar por nome, telefone ou cidade',clientSearch,'clientSearch=this.value;$(\'#clList\').innerHTML=clRows()')+`<section class="panel tw" id="clList">${clRows()}</section>`}
 function clRows(){
  const q=plain(clientSearch),dg=q.replace(/\D/g,''),l=S.clients.filter(c=>plain([c.name,c.phone,c.city].join(' ')).includes(q)||(dg.length>2&&String(c.phone||'').replace(/\D/g,'').includes(dg))).sort((a,b)=>a.name.localeCompare(b.name));
- return l.length?`<table class="rs"><thead><tr><th>Nome</th><th>Contato</th><th class="num">Serviços</th><th class="num">Faturado</th><th></th></tr></thead><tbody>${l.map(c=>{const ad=clientAddr(c),o=clientAppts(c.id).filter(isOpen).length;return `<tr data-go><td><button type="button" class="lnk" onclick="clientDetail('${c.id}')">${esc(c.name)}</button>${o?`<div class="small orange">${plural(o,'em aberto','em aberto')}</div>`:''}</td><td class="full"><span class="n">${esc(c.phone||'Sem telefone')}</span>${c.city?`<div class="small mute">${esc([c.city,c.state].filter(Boolean).join(' / '))}</div>`:''}</td><td class="num hide-m">${completed(c.id).length}</td><td class="num">${brl(clientRevenue(c.id))}</td><td class="full"><div class="row end">${hasPhone(c)?`<a class="btn ic sm bare" target="_blank" rel="noopener" href="${waUrl(c.phone)}" aria-label="WhatsApp" title="WhatsApp">${ico('msg')}</a>`:''}${navUrl(c)?`<a class="btn ic sm bare" target="_blank" rel="noopener" href="${navUrl(c)}" aria-label="Rota no ${navName()}" title="Rota no ${navName()}">${ico('pin')}</a>`:''}${ibtn('Novo atendimento',`formAppt('${c.id}')`,'cal')}${ibtn('Editar',`formClient('${c.id}')`,'edit')}</div></td></tr>`}).join('')}</tbody></table>`:empty(clientSearch?'Nenhum cliente encontrado.':'Nenhum cliente ainda.',clientSearch?'':btn('Cadastrar cliente','formClient()',{i:'plus'}));
+ return l.length?`<table class="rs"><thead><tr><th>Nome</th><th>Contato</th><th class="num">Serviços</th><th class="num">Lucro</th><th></th></tr></thead><tbody>${l.map(c=>{const ad=clientAddr(c),o=clientAppts(c.id).filter(isOpen).length;return `<tr data-go><td><button type="button" class="lnk" onclick="clientDetail('${c.id}')">${esc(c.name)}</button>${o?`<div class="small orange">${plural(o,'em aberto','em aberto')}</div>`:''}</td><td class="full"><span class="n">${esc(c.phone||'Sem telefone')}</span>${c.city?`<div class="small mute">${esc([c.city,c.state].filter(Boolean).join(' / '))}</div>`:''}</td><td class="num hide-m">${completed(c.id).length}</td><td class="num ${clientProfit(c.id)<0?'red':''}">${brl(clientProfit(c.id))}</td><td class="full"><div class="row end">${hasPhone(c)?`<a class="btn ic sm bare" target="_blank" rel="noopener" href="${waUrl(c.phone)}" aria-label="WhatsApp" title="WhatsApp">${ico('msg')}</a>`:''}${navUrl(c)?`<a class="btn ic sm bare" target="_blank" rel="noopener" href="${navUrl(c)}" aria-label="Rota no ${navName()}" title="Rota no ${navName()}">${ico('pin')}</a>`:''}${ibtn('Novo atendimento',`formAppt('${c.id}')`,'cal')}${ibtn('Editar',`formClient('${c.id}')`,'edit')}</div></td></tr>`}).join('')}</tbody></table>`:empty(clientSearch?'Nenhum cliente encontrado.':'Nenhum cliente ainda.',clientSearch?'':btn('Cadastrar cliente','formClient()',{i:'plus'}));
 }
 
 /* ========== Orçamentos ========== */
@@ -869,25 +871,25 @@ function printDoc(title,body,css=''){
 }
 // No app instalado não há outra janela: mostra o documento por cima e imprime daqui.
 function printFrame(title){const d=$('#view');d.className='doc';d.innerHTML=`<iframe title="${esc(title)}"></iframe><div class="row"><button type="button" class="btn" onclick="$('#view').close()">Fechar</button><button type="button" class="btn pri" onclick="const f=$('#view iframe').contentWindow;f.focus();f.print()">Imprimir ou salvar PDF</button></div>`;d.showModal();return d.querySelector('iframe').contentWindow}
-const OS_CSS=`.ig{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:5mm}.ig>div{padding:10px 13px;border-radius:12px;background:#F3F5F8;break-inside:avoid}.ig .f{grid-column:1/-1}.ig p{margin:0;font-size:12px;white-space:pre-wrap;color:#0D1422}.ig small{margin-bottom:2px}
-.sx{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin-top:20mm;break-inside:avoid;align-items:end}.sx>div{text-align:center;font-size:11px;color:#5B6570}.sx img{max-height:18mm;max-width:100%;display:block;margin:0 auto 3px}.sx .ln{border-top:1px solid #0D1422;padding-top:5px}`;
-// Ordem de serviço no mesmo padrão visual do orçamento (cabeçalho, cartões, tabela e total).
+const OS_CSS=`.sg img{display:block;max-height:16mm;max-width:100%;margin:0 auto 3px}.sg>div.hs{border-top:0;padding-top:0}.sg .hs .ln{border-top:1px solid #0D1422;padding-top:5px}`;
+// Ordem de serviço como nota final: exatamente o mesmo modelo do orçamento.
 function printOS(id){
  const a=byId(S.appts,id);if(!a)return;
- const c=client(a.clientId),eq=byId(S.equips,a.equipId),d=issuer(),w=warrEnd(a);
+ const c=client(a.clientId),d=issuer(),w=warrEnd(a),eq=byId(S.equips,a.equipId);
  const cl=[c.phone,c.email,c.doc&&'CPF/CNPJ: '+c.doc,clientAddr(c,1)].filter(Boolean);
- const box=(l,v,f)=>v?`<div${f?' class="f"':''}><small>${l}</small><p>${esc(v)}</p></div>`:'';
- const items=(a.items||[]).filter(i=>i&&i.d);
+ let items=(a.items||[]).filter(i=>i&&i.d).map(i=>({d:i.d,q:Number(i.q)||1,v:Number(i.v)||0}));
+ if(!items.length)items=[{d:a.service||'Serviço',q:1,v:Number(a.value)||0}];
+ const sub=cents(items.reduce((n,i)=>n+i.v*i.q,0)),tot=cents(Number(a.value)||0),diff=cents(sub-tot);
  const rows=items.map((i,k)=>`<tr><td class="n">${k+1}</td><td>${esc(i.d)}</td><td class="r">${i.q}</td><td class="r">${brl(i.v)}</td><td class="r"><b>${brl(i.v*i.q)}</b></td></tr>`).join('');
- const sig=(g,l)=>`<div>${g?`<img alt="" src="${esc(g.d)}">`:''}<div class="ln">${l}${g&&g.name?'<br>'+esc(g.name)+' · '+dbr(g.at):''}</div></div>`;
- const info=box('EQUIPAMENTO',eq?eqName(eq)+(eq.serial?' · Nº de série: '+eq.serial:''):'')+box('ESTADO DO APARELHO',a.condition)+box('ACESSÓRIOS',a.accessories)+(a.wipe?box('APAGAR DADOS',a.wipe==='yes'?'Cliente autorizou':'Cliente não autorizou'):'')+box('PROBLEMA RELATADO',a.problem,1)+box('DIAGNÓSTICO',a.diag,1)+box('SOLUÇÃO',a.solution,1)+(Number(a.warrantyDays)>0?box('GARANTIA',a.warrantyDays+' dias'+(w?', até '+dbr(w):' a partir da conclusão')):'')+box('OBSERVAÇÕES',a.note,1);
- printDoc(osNo(a),`${docHead(d,'ORDEM DE SERVIÇO',['Nº <b>'+osNum(a)+'</b>','Data <b>'+dbr(a.date)+(a.time?' '+a.time:'')+'</b>','Situação <b>'+esc(STATUS[status(a)])+'</b>',MODES[a.mode]&&'Local <b>'+esc(MODES[a.mode])+'</b>'])}
+ const obs=[eq?'Equipamento: '+eqName(eq)+(eq.serial?' · Nº de série: '+eq.serial:''):'',a.solution&&'Solução: '+a.solution,a.note&&items.length&&a.note!==items.map(i=>i.d).join('; ')?a.note:'',Number(a.warrantyDays)>0?'Garantia: '+a.warrantyDays+' dias'+(w?', até '+dbr(w):' a partir da conclusão'):''].filter(Boolean).join('\n');
+ const dn=a.doneDate&&a.done?dbr(a.doneDate):'';
+ printDoc(osNo(a),`${docHead(d,'ORDEM DE SERVIÇO',['Nº <b>'+osNum(a)+'</b>','Data <b>'+dbr(a.date)+'</b>',dn&&'Concluída em <b>'+dn+'</b>'])}
  <div class="sv"><small>SERVIÇO</small><h2>${esc(a.service||'Serviço')}</h2></div>
  <div class="cl"><small>CLIENTE</small><b>${esc(c.name||'Cliente')}</b>${cl.map(x=>`<span>${esc(x)}</span>`).join('')}</div>
- ${info?`<div class="ig">${info}</div>`:''}
- ${rows?`<table class="tb"><thead><tr><th class="n">ITEM</th><th>DESCRIÇÃO</th><th class="r">QTDE</th><th class="r">VALOR UN.</th><th class="r">TOTAL</th></tr></thead><tbody>${rows}</tbody></table>`:''}
- <div class="tt"><div class="gt"><span>VALOR</span><b>${brl(a.value)}</b></div></div>
- <div class="sx">${sig(a.sigIn,'Cliente, na entrada')}${sig(a.sigOut,'Cliente, na entrega')}</div></div>`,DOC_CSS+OS_CSS);
+ <table class="tb"><thead><tr><th class="n">ITEM</th><th>DESCRIÇÃO</th><th class="r">QTDE</th><th class="r">VALOR UN.</th><th class="r">TOTAL</th></tr></thead><tbody>${rows}</tbody></table>
+ <div class="tt">${Math.abs(diff)>0.005?`<div><span>Subtotal</span><b>${brl(sub)}</b></div><div><span>${diff>0?'Desconto':'Acréscimo'}</span><b>${diff>0?'- ':'+ '}${brl(Math.abs(diff))}</b></div>`:''}<div class="gt"><span>TOTAL</span><b>${brl(tot)}</b></div></div>
+ ${obs?`<div class="ob"><small>OBSERVAÇÕES</small><p>${esc(obs)}</p></div>`:''}
+ <div class="sg"><div class="hs"><div class="ln">${esc(d.biz||'Prestador')}</div></div><div class="hs">${a.sigOut?`<img alt="" src="${esc(a.sigOut.d)}">`:''}<div class="ln">${esc(c.name||'Cliente')}</div></div></div></div>`,DOC_CSS+OS_CSS);
 }
 // Valor por extenso, em português ("mil e quinhentos reais").
 function extenso(v){
@@ -944,7 +946,7 @@ const histRow=a=>{const w=warrEnd(a);return `<button type="button" class="li" on
 function clientDetail(id){
  const c=client(id);if(!c.id)return;
  const ad=clientAddr(c,1),hist=clientAppts(id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),eqs=S.equips.filter(e=>e.clientId===id);
- openSheet({wide:1,live:1,title:esc(c.name),sub:esc(c.phone||'Sem telefone'),body:`<div class="row wrap" style="margin-bottom:16px">${hasPhone(c)?`<a class="btn sm" target="_blank" rel="noopener" href="${waUrl(c.phone)}">${ico('msg')}WhatsApp</a>`:''}${navUrl(c)?`<a class="btn sm" target="_blank" rel="noopener" href="${navUrl(c)}">${ico('pin')}${navName()}</a>`:''}${sbtn('Editar cadastro',`formClient('${id}')`,'edit')}${sbtn('Novo orçamento',`formQuote('',{clientId:'${id}'})`,'doc')}</div>${ad?`<p class="mute">${esc(ad)}</p>`:''}${parseCoords(c.coords)?`<p class="mute small">GPS: ${esc(parseCoords(c.coords))}</p>`:''}${c.reference?`<p class="mute">Referência: ${esc(c.reference)}</p>`:''}${c.note?`<p>${esc(c.note)}</p>`:''}<div class="kpi" style="margin-top:14px"><div><small>Concluídos</small><b>${completed(id).length}</b></div><div><small>Total faturado</small><b>${brl(clientRevenue(id))}</b></div><div><small>A receber</small><b>${brl(hist.filter(a=>status(a)==='done').reduce((n,a)=>n+restOf(a),0))}</b></div></div>
+ openSheet({wide:1,live:1,title:esc(c.name),sub:esc(c.phone||'Sem telefone'),body:`<div class="row wrap" style="margin-bottom:16px">${hasPhone(c)?`<a class="btn sm" target="_blank" rel="noopener" href="${waUrl(c.phone)}">${ico('msg')}WhatsApp</a>`:''}${navUrl(c)?`<a class="btn sm" target="_blank" rel="noopener" href="${navUrl(c)}">${ico('pin')}${navName()}</a>`:''}${sbtn('Editar cadastro',`formClient('${id}')`,'edit')}${sbtn('Novo orçamento',`formQuote('',{clientId:'${id}'})`,'doc')}</div>${ad?`<p class="mute">${esc(ad)}</p>`:''}${parseCoords(c.coords)?`<p class="mute small">GPS: ${esc(parseCoords(c.coords))}</p>`:''}${c.reference?`<p class="mute">Referência: ${esc(c.reference)}</p>`:''}${c.note?`<p>${esc(c.note)}</p>`:''}<div class="kpi" style="margin-top:14px"><div><small>Concluídos</small><b>${completed(id).length}</b></div><div><small>Lucro</small><b class="${clientProfit(id)<0?'red':''}">${brl(clientProfit(id))}</b></div><div><small>A receber</small><b>${brl(hist.filter(a=>status(a)==='done').reduce((n,a)=>n+restOf(a),0))}</b></div></div>
   <section class="panel"><header><h3>Equipamentos</h3>${sbtn('Equipamento',`formEquip('${id}')`,'plus')}</header>${eqs.map(e=>`<button type="button" class="li" onclick="equipDetail('${e.id}')">${ico('pc')}<span class="grow"><b>${esc(eqName(e))}</b><br><span class="small mute mono">${e.serial?'S/N '+esc(e.serial):'Sem número de série'}</span></span>${ico('right')}</button>`).join('')||empty('Nenhum equipamento.')}</section><section class="panel"><header><h3>Histórico</h3></header>${hist.map(histRow).join('')||empty('Nenhum atendimento.')}</section>`,foot:btn('Novo atendimento',`formAppt('${id}')`,{c:'pri',i:'plus'})});
 }
 function formEquip(clientId,id='',osId=''){
