@@ -869,9 +869,25 @@ function printDoc(title,body,css=''){
 }
 // No app instalado não há outra janela: mostra o documento por cima e imprime daqui.
 function printFrame(title){const d=$('#view');d.className='doc';d.innerHTML=`<iframe title="${esc(title)}"></iframe><div class="row"><button type="button" class="btn" onclick="$('#view').close()">Fechar</button><button type="button" class="btn pri" onclick="const f=$('#view iframe').contentWindow;f.focus();f.print()">Imprimir ou salvar PDF</button></div>`;d.showModal();return d.querySelector('iframe').contentWindow}
+const OS_CSS=`.ig{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:5mm}.ig>div{padding:10px 13px;border-radius:12px;background:#F3F5F8;break-inside:avoid}.ig .f{grid-column:1/-1}.ig p{margin:0;font-size:12px;white-space:pre-wrap;color:#0D1422}.ig small{margin-bottom:2px}
+.sx{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin-top:20mm;break-inside:avoid;align-items:end}.sx>div{text-align:center;font-size:11px;color:#5B6570}.sx img{max-height:18mm;max-width:100%;display:block;margin:0 auto 3px}.sx .ln{border-top:1px solid #0D1422;padding-top:5px}`;
+// Ordem de serviço no mesmo padrão visual do orçamento (cabeçalho, cartões, tabela e total).
 function printOS(id){
- const a=byId(S.appts,id),c=client(a.clientId),eq=byId(S.equips,a.equipId),p=(l,v)=>v?`<dt>${l}</dt><dd>${esc(v)}</dd>`:'',sig=(s,l)=>`<div class="s">${s?`<img alt="" src="${esc(s.d)}">${esc(s.name||'')} · ${dbr(s.at)}<br>`:''}${l}</div>`;
- printDoc(osNo(a),`<header><h1>Ordem de serviço ${osNum(a)}</h1><b>${esc(S.meta.biz||'')}</b></header><dl>${p('Cliente',c.name)}${p('Telefone',c.phone)}${p('Endereço',clientAddr(c,1))}${p('Serviço',a.service)}${p('Data',dbr(a.date)+' '+(a.time||''))}${p('Local',MODES[a.mode])}${p('Situação',STATUS[status(a)])}${eq?p('Equipamento',eqName(eq)+(eq.serial?' · Nº de série: '+eq.serial:'')):''}${p('Estado do aparelho',a.condition)}${p('Acessórios',a.accessories)}${a.wipe?p('Apagar dados',a.wipe==='yes'?'Cliente autorizou':'Cliente não autorizou'):''}${p('Problema relatado',a.problem)}${p('Diagnóstico',a.diag)}${p('Solução',a.solution)}${p('Valor',brl(a.value))}${Number(a.warrantyDays)>0?p('Garantia',a.warrantyDays+' dias'+(warrEnd(a)?', até '+dbr(warrEnd(a)):' a partir da conclusão')):''}</dl><div class="g">${sig(a.sigIn,'Cliente, na entrada')}${sig(a.sigOut,'Cliente, na entrega')}</div>`);
+ const a=byId(S.appts,id);if(!a)return;
+ const c=client(a.clientId),eq=byId(S.equips,a.equipId),d=issuer(),w=warrEnd(a);
+ const cl=[c.phone,c.email,c.doc&&'CPF/CNPJ: '+c.doc,clientAddr(c,1)].filter(Boolean);
+ const box=(l,v,f)=>v?`<div${f?' class="f"':''}><small>${l}</small><p>${esc(v)}</p></div>`:'';
+ const items=(a.items||[]).filter(i=>i&&i.d);
+ const rows=items.map((i,k)=>`<tr><td class="n">${k+1}</td><td>${esc(i.d)}</td><td class="r">${i.q}</td><td class="r">${brl(i.v)}</td><td class="r"><b>${brl(i.v*i.q)}</b></td></tr>`).join('');
+ const sig=(g,l)=>`<div>${g?`<img alt="" src="${esc(g.d)}">`:''}<div class="ln">${l}${g&&g.name?'<br>'+esc(g.name)+' · '+dbr(g.at):''}</div></div>`;
+ const info=box('EQUIPAMENTO',eq?eqName(eq)+(eq.serial?' · Nº de série: '+eq.serial:''):'')+box('ESTADO DO APARELHO',a.condition)+box('ACESSÓRIOS',a.accessories)+(a.wipe?box('APAGAR DADOS',a.wipe==='yes'?'Cliente autorizou':'Cliente não autorizou'):'')+box('PROBLEMA RELATADO',a.problem,1)+box('DIAGNÓSTICO',a.diag,1)+box('SOLUÇÃO',a.solution,1)+(Number(a.warrantyDays)>0?box('GARANTIA',a.warrantyDays+' dias'+(w?', até '+dbr(w):' a partir da conclusão')):'')+box('OBSERVAÇÕES',a.note,1);
+ printDoc(osNo(a),`${docHead(d,'ORDEM DE SERVIÇO',['Nº <b>'+osNum(a)+'</b>','Data <b>'+dbr(a.date)+(a.time?' '+a.time:'')+'</b>','Situação <b>'+esc(STATUS[status(a)])+'</b>',MODES[a.mode]&&'Local <b>'+esc(MODES[a.mode])+'</b>'])}
+ <div class="sv"><small>SERVIÇO</small><h2>${esc(a.service||'Serviço')}</h2></div>
+ <div class="cl"><small>CLIENTE</small><b>${esc(c.name||'Cliente')}</b>${cl.map(x=>`<span>${esc(x)}</span>`).join('')}</div>
+ ${info?`<div class="ig">${info}</div>`:''}
+ ${rows?`<table class="tb"><thead><tr><th class="n">ITEM</th><th>DESCRIÇÃO</th><th class="r">QTDE</th><th class="r">VALOR UN.</th><th class="r">TOTAL</th></tr></thead><tbody>${rows}</tbody></table>`:''}
+ <div class="tt"><div class="gt"><span>VALOR</span><b>${brl(a.value)}</b></div></div>
+ <div class="sx">${sig(a.sigIn,'Cliente, na entrada')}${sig(a.sigOut,'Cliente, na entrega')}</div></div>`,DOC_CSS+OS_CSS);
 }
 // Valor por extenso, em português ("mil e quinhentos reais").
 function extenso(v){
