@@ -3,7 +3,10 @@
 import { readFileSync } from 'node:fs';
 import { planejar, testes } from './montar.mjs';
 
-const sa = process.env.FIREBASE_SERVICE_ACCOUNT, priv = process.env.VAPID_PRIVATE_KEY, forcar = process.env.FORCAR === 'true';
+// Tolera espaço, aspas, quebra de linha e '=' que sobram ao colar a chave.
+const limpa = v => (v || '').trim().replace(/^["']+|["']+$/g, '').replace(/\s+/g, '').replace(/=+$/, '');
+const sa = process.env.FIREBASE_SERVICE_ACCOUNT, priv = limpa(process.env.VAPID_PRIVATE_KEY), forcar = process.env.FORCAR === 'true';
+if (priv && !/^[A-Za-z0-9_-]{43}$/.test(priv)) { console.log('O segredo VAPID_PRIVATE_KEY não tem o formato certo (deve ter 43 letras e números, sem espaço). Recole o conteúdo do arquivo da chave privada.'); process.exit(1); }
 if (!sa || !priv) { console.log('Avisos ainda não configurados: faltam os segredos FIREBASE_SERVICE_ACCOUNT e VAPID_PRIVATE_KEY. Nada a fazer.'); process.exit(0); }
 const pub = (readFileSync(new URL('../app/config.js', import.meta.url), 'utf8').match(/vapid:\s*['"]([A-Za-z0-9_-]{80,})['"]/) || [])[1];
 if (!pub) { console.log('Falta o campo vapid em app/config.js. Nada a fazer.'); process.exit(0); }
