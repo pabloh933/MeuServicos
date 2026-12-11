@@ -1,0 +1,75 @@
+/* Testes rápidos do Meu Serviço: abrem o app num navegador de verdade e conferem o essencial.
+   Rodam sozinhos antes de cada publicação (veja .github/workflows/publicar.yml).
+   Para rodar no computador: npm i playwright && node tests/smoke.js */
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const ROOT = path.join(__dirname, '..', 'app');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const srv = http.createServer((q, r) => {
+  const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+});
+let falhas = 0;
+const ok = (c, msg) => { if (!c) { falhas++; console.error('FALHOU: ' + msg); } else console.log('ok: ' + msg); };
+
+(async () => {
+  await new Promise(r => srv.listen(0, r));
+  const url = 'http://localhost:' + srv.address().port + '/index.html';
+  const br = await chromium.launch();
+  const pg = await (await br.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+  const erros = []; pg.on('pageerror', e => erros.push(String(e)));
+  await pg.goto(url); await pg.waitForFunction(() => window.ready === true, null, { timeout: 15000 });
+
+  // Dados de teste montados pelo próprio app
+  await pg.evaluate(() => {
+    const hoje = today(), c = { id: 'cT', name: 'Cliente Teste', phone: '61999990000' };
+    S.clients.push(c);
+    S.appts.push({ id: 'aT', os: 1, clientId: 'cT', service: 'Troca de SSD', date: hoje, status: 'done', done: true, doneDate: hoje, warrantyDays: 90,
+      items: [{ d: 'SSD 480 GB', q: 1, v: 300, c: 200 }, { d: 'Mão de obra', q: 1, v: 100, c: 0 }], value: 400 });
+    S.appts.push({ id: 'aG', os: 2, clientId: 'cT', service: 'Garantia vencendo', date: addDays(hoje, -80), status: 'done', done: true, doneDate: addDays(hoje, -80), warrantyDays: 90, value: 100 });
+    S.appts.push({ id: 'aO', os: 3, clientId: 'cT', service: 'OS aberta', date: hoje, status: 'pending', done: false, value: 150 });
+    S.fin.push({ id: 'fC', type: 'in', desc: 'Pago em dinheiro', value: 300, date: hoje, apptId: 'aT', clientId: 'cT', pay: 'cash' });
+    S.fin.push({ id: 'fB', type: 'in', desc: 'Pago na conta', value: 100, date: hoje, apptId: 'aT', clientId: 'cT', pay: 'pix' });
+    S.fin.push({ id: 'fX', type: 'out', desc: 'SSD', value: 200, date: hoje, apptId: 'aT', pay: 'other' });
+    save();
+  });
+
+  const r = await pg.evaluate(() => ({
+    cash: cashBal(), bank: bankBal(),
+    quoteDone: (S.quotes.find(q => q.apptId === 'aT') || {}).status,
+    quoteOpen: (S.quotes.find(q => q.apptId === 'aO') || {}).status,
+    soon: warrSoon().map(x => x.a.id),
+    lucro: clientProfit('cT'),
+  }));
+  ok(r.cash === 300, 'dinheiro em mãos = 300 (veio ' + r.cash + ')');
+  ok(r.bank === -100, 'conta = 100 recebido - 200 gasto = -100 (veio ' + r.bank + ')');
+  ok(r.quoteDone === 'ok', 'serviço concluído aparece em Orçamentos como concluído');
+  ok(r.quoteOpen === 'open', 'OS em aberto aparece em Orçamentos como em aberto');
+  ok(r.soon.length === 1 && r.soon[0] === 'aG', 'garantia perto de vencer é avisada');
+
+  // Conferência de caixa: acerta a diferença sem contar como entrada
+  const cf = await pg.evaluate(() => {
+    const antes = S.fin.length; formCashCheck(); $('#cK').value = '350,00'; $('#cK').dispatchEvent(new Event('input')); $('#saveCk').click();
+    return { novos: S.fin.length - antes, cash: cashBal(), mv: S.fin[S.fin.length - 1].mv === true };
+  });
+  ok(cf.novos === 1 && cf.cash === 350 && cf.mv, 'conferir caixa lança só o acerto e o dinheiro passa a 350');
+
+  // Assinatura vai para a área de fotos e a OS fica sem a imagem dentro
+  const sg = await pg.evaluate(() => {
+    const a = byId(S.appts, 'aT'); a.sigOut = { d: 'data:image/png;base64,iVBORw0KGgo=', name: 'Fulano', at: today() }; moveSigs();
+    return { fora: !a.sigOut, dentro: !!sigOf(a, 'sigOut') && sigOf(a, 'sigOut').name === 'Fulano', fotos: PH.filter(p => p.a === 'aT' && (p.k === 'a' || p.k === 'd')).length };
+  });
+  ok(sg.fora && sg.dentro && sg.fotos === 0, 'assinatura guardada junto das fotos e sem contar como foto');
+
+  // Telas e janelas principais abrem sem erro
+  for (const t of ['painel', 'agenda', 'os', 'clientes', 'orc', 'fin']) { await pg.evaluate(t => navTo(t), t); await pg.waitForTimeout(150); }
+  for (const js of ["formSettings()", "openVersoes()", "warrList()", "formCashMove()", "openOS('aT')", "openOS('aO')", "formAppt()", "printQuote && 0"]) {
+    await pg.evaluate(js => { try { eval(js); } catch (e) { throw e; } const d = document.querySelector('dialog[open]'); if (d) d.close(); }, js);
+  }
+  ok(erros.length === 0, 'nenhum erro na tela' + (erros.length ? ': ' + erros.join(' | ') : ''));
+
+  await br.close(); srv.close();
+  if (falhas) { console.error(falhas + ' teste(s) falharam.'); process.exit(1); }
+  console.log('Todos os testes passaram.');
+})().catch(e => { console.error(e); process.exit(1); });

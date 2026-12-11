@@ -134,7 +134,7 @@ input::-webkit-search-cancel-button{filter:grayscale(1)}
 .seg{display:flex;border-radius:16px;padding:4px;background:color-mix(in oklab,var(--ink) 6%,transparent)}.seg button{flex:1;min-height:40px;padding:4px 8px;border-radius:12px;color:var(--mute);font-weight:500;font-size:14px;transition:background .25s,color .2s,box-shadow .25s}.seg button[aria-checked=true]{background:var(--panel);color:var(--ink);box-shadow:var(--sh1),inset 0 0 0 1px var(--line);font-weight:600}
 .fs{padding-top:22px;margin-top:8px;border-top:1px solid var(--line)}.fs>h3{margin-bottom:14px;font-size:16px}
 .combo{position:relative}.combo ul{position:absolute;z-index:15;left:0;right:0;top:calc(100% + 7px);margin:0;padding:6px;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh3);max-height:270px;overflow:auto}.combo li{padding:11px 12px;border-radius:12px;cursor:pointer}.combo li.on,.combo li:hover{background:var(--blue-bg)}.combo li small{color:var(--mute);margin:0 0 0 8px;display:inline}
-.re{display:grid;grid-template-columns:minmax(0,1fr) 76px 122px 122px 40px;gap:0 8px;align-items:end;padding:10px 0 0}.re .f{margin-bottom:8px}.re.ex{grid-template-columns:minmax(0,1fr) 120px 170px 40px}.re .rm{margin-bottom:14px}
+.re{display:grid;grid-template-columns:minmax(0,1fr) 76px 122px 122px 40px;gap:0 8px;align-items:end;padding:10px 0 0}.re .f{margin-bottom:8px}.re.ex{grid-template-columns:minmax(0,1fr) 120px 170px 40px}.re .rm{margin-bottom:14px}.re.ex4{grid-template-columns:minmax(0,1fr) 110px 150px 120px 40px}
 .tot{background:var(--sunk);padding:16px 18px;border-radius:var(--r2);display:grid;gap:6px;margin-bottom:16px;font-variant-numeric:tabular-nums}.tot div{display:flex;justify-content:space-between;gap:12px}.tot .b{font-size:20px;letter-spacing:-.02em}
 
 /* ===== Janelas ===== */
@@ -171,7 +171,7 @@ dialog{border:0;padding:0;color:var(--ink);background:var(--panel)}dialog::backd
  .board{grid-template-columns:repeat(6,80vw);margin:0 -14px;padding:2px 14px 12px;scroll-snap-type:x mandatory;scroll-padding:14px}.drop{display:none}
  .job{grid-template-columns:66px minmax(0,1fr)}.job .tm{font-size:19px}.job .st{grid-column:2;justify-self:start}.job .acts{grid-column:1/-1}.filters{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 14px;padding:0 14px;scrollbar-width:none}.filters button{white-space:nowrap;min-height:42px;flex:none}
  #sheet,#sheet.wide{inset:auto 0 0;width:100vw;height:auto;max-height:94dvh;min-height:55dvh;border-radius:var(--r4) var(--r4) 0 0}#sheet>header{padding:26px 14px 10px 20px;touch-action:none}#sheet>header::before{content:'';position:absolute;left:50%;top:10px;width:42px;height:5px;margin-left:-21px;border-radius:5px;background:var(--line2)}#sheet>.body{padding:8px 20px 24px}#sheet>footer{padding:12px 20px calc(14px + env(safe-area-inset-bottom,0px))}#sheet>footer .btn.pri{flex:1}
- .two{grid-template-columns:minmax(0,1fr)}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.re{grid-template-columns:66px 1fr 1fr 42px}.re.ex{grid-template-columns:1fr 1.4fr 42px}.re,.re.ex{border-bottom:1px solid var(--line);padding-bottom:8px}.re>.f:first-child{grid-column:1/-1}.re .rm{justify-self:end}#toast{bottom:100px}.hide-m{display:none}
+ .two{grid-template-columns:minmax(0,1fr)}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.re{grid-template-columns:66px 1fr 1fr 42px}.re.ex{grid-template-columns:1fr 1.4fr 42px}.re.ex4{grid-template-columns:1fr 1fr 1fr 42px}.re.ex4>.f:first-child{grid-column:1/-1}.re,.re.ex{border-bottom:1px solid var(--line);padding-bottom:8px}.re>.f:first-child{grid-column:1/-1}.re .rm{justify-self:end}#toast{bottom:100px}.hide-m{display:none}
  table.rs thead{display:none}table.rs tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:16px 18px;border-top:1px solid var(--line)}table.rs tr:first-child{border:0}table.rs td{border:0;padding:0}table.rs td.num{text-align:right;grid-column:2;grid-row:1}table.rs td.full{grid-column:1/-1}
  .kpi{grid-template-columns:1fr 1fr;gap:10px}.kpi>div:last-child:nth-child(odd),.kpi .big{grid-column:1/-1}.kpi .big~div:last-child{grid-column:auto}.kpi b{font-size:18px}.kpi>div{padding:13px 15px}.li.wrap>.grow{flex-basis:100%}.li.wrap>.n{margin-right:auto}.g2.cep{grid-template-columns:1.7fr 1fr}
 }
@@ -357,7 +357,7 @@ function qTotal(q){return cents(qSub(q)-qDisc(q))}
 function qCost(q){return cents(q.items.reduce((n,i)=>n+(i.c||0)*(i.q||1),0))}
 function qText(q){return `Olá, ${client(q.clientId).name||''}! Segue o orçamento: *${q.title}*\n`+q.items.map(i=>'• '+itemTxt(i)+': '+brl(i.v*i.q)).join('\n')+(qDisc(q)?`\nDesconto: ${brl(qDisc(q))}`:'')+`\n*Total: ${brl(qTotal(q))}*`+(q.valid?`\nVálido até ${dbr(q.valid)}`:'')}
 function chargeText(clientId,what,value,due){const m=S.meta;return `Olá, ${client(clientId).name||''}! Passando para lembrar do pagamento de *${brl(value)}* referente a ${what}${due?(due<today()?', vencido em ':', com vencimento em ')+dbr(due):''}.`+(m.pix?`\nChave Pix: ${m.pix}${m.biz?' ('+m.biz+')':''}`:'')+'\nSe já pagou, por favor desconsidere.'}
-const validPhoto=p=>p&&/^[\w-]+$/.test(p.id)&&/^[\w-]+$/.test(p.a)&&(p.k==='a'||p.k==='d')&&typeof p.d==='string'&&/^data:image\/[\w.+-]+;base64,[A-Za-z0-9+\/=]+$/.test(p.d);
+const validPhoto=p=>p&&/^[\w-]+$/.test(p.id)&&/^[\w-]+$/.test(p.a)&&['a','d','si','so'].includes(p.k)&&typeof p.d==='string'&&/^data:image\/[\w.+-]+;base64,[A-Za-z0-9+\/=]+$/.test(p.d);
 // Completa dados antigos ou importados com os campos novos.
 function migrate(){
  ['clients','appts','fin','quotes','equips'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
@@ -548,6 +548,7 @@ function alertsHTML(){
  const late=latePays(),q=quietQuotes(),l=S.meta.lastBackup,d=l?daysBetween(l,today()):999,r=[];
  if(late.length)r.push(['alert','red',plural(late.length,'pagamento atrasado','pagamentos atrasados')+': '+brl(sum(late)),"navTo('fin')"]);
  if(q.length)r.push(['clock','orange',plural(q.length,'orçamento sem resposta','orçamentos sem resposta'),"qFilter='open';navTo('orc')"]);
+ const ws=warrSoon();if(ws.length)r.push(['clock','orange',plural(ws.length,'garantia vencendo','garantias vencendo')+' em até 30 dias. Oferecer revisão','warrList()']);
  if(S.clients.length+S.fin.length&&d>=7)r.push(['down','orange',l?'Último backup há '+d+' dias. Exportar agora':'Nenhum backup feito. Exportar agora','backup()']);
  return r.length?`<section class="panel alerts" aria-label="Avisos">${r.map(([i,c,t,js])=>`<button type="button" class="li" onclick="${js}"><span class="${c}">${ico(i)}</span><span class="grow">${t}</span>${ico('right')}</button>`).join('')}</section>`:'';
 }
@@ -567,7 +568,7 @@ function trackHTML(l){
  return `<div class="track" style="--h:${n}">${ticks}${l.map(a=>{const s=(mins(a)/60-a0)/n*100,w=Math.min((a.dur||60)/60/n*100,100-s);return `<button type="button" class="${isOpen(a)?STCOLOR[status(a)]==='orange'?'wait':'':'done'}" style="left:${s}%;width:${w}%" onclick="openOS('${a.id}')" title="${esc(a.time+' · '+cname(a.clientId))}" aria-label="${esc(a.time+', '+cname(a.clientId)+', '+a.service)}"></button>`}).join('')}${day===today()?(()=>{const d=new Date(),p=((d.getHours()+d.getMinutes()/60)-a0)/n*100;return p>=0&&p<=100?`<span class="now" style="left:${p}%"></span>`:''})():''}</div><div class="trackpad"></div>`;
 }
 function jobHTML(a){
- const s=status(a),c=client(a.clientId),eq=byId(S.equips,a.equipId),open=isOpen(a),rest=restOf(a),exp=sum(expOf(a.id)),r=recd(a.id),n=PH.filter(p=>p.a===a.id).length,bal=cents(r-exp);
+ const s=status(a),c=client(a.clientId),eq=byId(S.equips,a.equipId),open=isOpen(a),rest=restOf(a),exp=sum(expOf(a.id)),r=recd(a.id),n=PH.filter(p=>p.a===a.id&&(p.k==='a'||p.k==='d')).length,bal=cents(r-exp);
  const end=startMs(a.date,a.time)+(a.dur||60)*6e4,e=new Date(end);
  return `<article class="job ${s==='cancel'?'off':''}" style="--lc:var(--${STCOLOR[s]||'line2'})"><div class="tm">${esc(a.time||'')}<small>até ${pad(e.getHours())}:${pad(e.getMinutes())}</small></div><div><button type="button" class="lnk" onclick="openOS('${a.id}')">${esc(cname(a.clientId))}</button><div>${esc(a.service)}</div><div class="meta"><span class="mono">${osNo(a)}</span>${MODES[a.mode]?`<span>${ico(modeIco[a.mode])}${MODES[a.mode]}</span>`:''}${eq?`<span>${ico('pc')}${esc(eqName(eq))}</span>`:''}${a.warrantyOf?`<span class="orange">${ico('shield')}Retorno em garantia</span>`:''}</div>${a.note?`<div class="small mute">${esc(a.note)}</div>`:''}<div class="meta">${Number(a.value)>0?`<span>Valor <b class="n">${brl(a.value)}</b></span>`:''}${rest>0.005&&s!=='cancel'?`<span class="orange">A receber <b class="n">${brl(rest)}</b></span>`:Number(a.value)>0&&s!=='cancel'?'<span class="green">Pago</span>':''}${exp?`<span>Gastos <b class="n">${brl(exp)}</b></span><span class="${bal<0?'red':'green'}">Saldo até agora <b class="n">${brl(bal)}</b></span>`:''}</div></div>${stChip(a)}<div class="acts">${open?sbtn('Concluir',`finish('${a.id}')`,'check','pri'):''}${sbtn('Abrir OS',`openOS('${a.id}')`,'queue')}${sbtn('Gasto',`formExpense('${a.id}')`,'minus')}${rest>0.005&&s!=='cancel'?sbtn('Receber',`formReceive('${a.id}')`,'cash'):''}${waBtn(a)}${menu('Mais opções',[['Fotos'+(n?' ('+n+')':''),`photos('${a.id}')`,'cam'],r>0&&['Recibo',`receipt('${a.id}')`,'rec'],['Editar',`editAppt('${a.id}')`,'edit'],open?['Cancelar atendimento',`cancelAppt('${a.id}')`,'ban']:['Reabrir',`reopenAppt('${a.id}')`,'undo'],['Excluir',`delAppt('${a.id}')`,'trash','bad']])}</div></article>`;
 }
@@ -630,10 +631,22 @@ function cashHTML(){
  const wh=f=>f.pay==='cash'?'Dinheiro':'Conta',row=f=>{
   if(f.xf){const to=f.type==='in'?wh(f):(f.pay==='cash'?'Conta':'Dinheiro'),from=to==='Conta'?'Dinheiro':'Conta';return `<tr><td class="n mute">${dbr(f.date)}</td><td class="full">${esc(f.desc)}<div class="small mute xf">${chip(from,from==='Dinheiro'?'green':'')} → ${chip(to,to==='Dinheiro'?'green':'')} <span>transferência</span></div></td><td class="num">${brl(f.value)}</td><td>${ibtn('Excluir lançamento',`delFin('${f.id}')`,'trash')}</td></tr>`}
   return `<tr><td class="n mute">${dbr(f.date)}</td><td class="full">${esc(f.desc)}${f.mv?`<div class="small mute">${chip(wh(f),f.pay==='cash'?'green':'')} acerto de saldo</div>`:' '+chip(wh(f),f.pay==='cash'?'green':'')}</td><td class="num ${f.type==='in'?'green':'red'}">${f.type==='in'?'+':'−'} ${brl(f.value)}</td><td>${ibtn('Excluir lançamento',`delFin('${f.id}')`,'trash')}</td></tr>`};
- return `<section class="panel" id="cash"><header><h2>Onde está o seu dinheiro</h2>${sbtn('Movimentar','formCashMove()','cash')}</header>
+ return `<section class="panel" id="cash"><header><h2>Onde está o seu dinheiro</h2><div class="row" style="gap:8px">${sbtn('Conferir','formCashCheck()','check')}${sbtn('Movimentar','formCashMove()','cash')}</div></header>
  <div class="wal"><div class="wc cash"><div class="wt"><span class="ib green">${ico('cash')}</span>Em dinheiro</div><b class="wv ${c<0?'red':''}">${brl(c)}</b><small>O que está na sua mão</small></div><div class="wc bank"><div class="wt"><span class="ib">${ico('up')}</span>Na conta</div><b class="wv ${b<0?'red':''}">${brl(b)}</b><small>Pix, cartão e banco</small></div></div>
  <div class="wtot"><span class="mute">Total: <b style="color:var(--ink,inherit)">${brl(tot)}</b></span></div>${tot>0?`<div class="wbar" role="img" aria-label="Dinheiro ${Math.round(pc)}% e conta ${Math.round(pb)}%"><i class="c" style="width:${pc}%"></i><i class="b" style="width:${pb}%"></i></div><div class="wleg"><span class="c">Dinheiro ${Math.round(pc)}%</span><span>Conta ${Math.round(pb)}%</span></div>`:''}
  ${rows.length?`<div class="tw"><table class="rs"><tbody>${rows.slice(0,8).map(row).join('')}</tbody></table></div>`:`<div class="pad"><p class="small mute">Ao receber um pagamento, escolha <b>Dinheiro</b> ou <b>Na conta</b>. Para depositar ou sacar, use <b>Movimentar</b>.</p></div>`}</section>`;
+}
+// Conferência: você digita o que tem de verdade; o app mostra a diferença e, se quiser, lança o acerto (não conta como entrada nem gasto).
+function formCashCheck(){
+ const cb=cashBal(),bb=bankBal();
+ openSheet({title:'Conferir saldos',sub:'Digite o que você tem de verdade agora',body:`<div class="tot" style="font-family:inherit"><div><span class="mute">O app mostra em dinheiro</span><b class="n">${brl(cb)}</b></div><div><span class="mute">O app mostra na conta</span><b class="n">${brl(bb)}</b></div></div>`+money('cK','Dinheiro que você tem em mãos','',{zero:1})+money('cB','Saldo na conta (veja no extrato)','',{zero:1})+'<div id="cDif" class="small" role="status"></div><p class="small mute">Deixe em branco o que você não quiser conferir.</p>',foot:actions('saveCk','Acertar diferenças')});
+ const calc=()=>[['cK',cb,'cash','em dinheiro'],['cB',bb,'bank','na conta']].map(([id,app,pay,nm])=>{const v=$('#'+id).value.trim();return v===''?null:{pay,nm,dif:cents(toNum(v)-app)}}).filter(Boolean);
+ const paint=()=>{const l=calc();$('#cDif').innerHTML=l.length?l.map(x=>x.dif===0?`Confere ${x.nm}.`:`${x.nm[0].toUpperCase()+x.nm.slice(1)}: ${x.dif>0?'tem '+brl(x.dif)+' a mais do que o app mostra':'faltam '+brl(-x.dif)+' em relação ao app'}.`).join('<br>'):''};
+ $('#cK').addEventListener('input',paint);$('#cB').addEventListener('input',paint);
+ $('#saveCk').onclick=()=>{const l=calc();if(!l.length)return fail('#cK','Digite pelo menos um dos valores.');const d=l.filter(x=>x.dif!==0);
+  if(!d.length){closeSheet();toast('Tudo confere.');return}
+  d.forEach(x=>S.fin.push({id:uid(),type:x.dif>0?'in':'out',desc:'Conferência de caixa',value:Math.abs(x.dif),date:today(),pay:x.pay,mv:true,adj:1}));
+  save();closeSheet();render();toast('Saldos acertados.')};
 }
 function formCashMove(){
  openSheet({title:'Movimentar o dinheiro',body:seg('mT','O que aconteceu',{dep:'Depositei na conta',saq:'Saquei da conta',adj:'Acertar saldo'},'dep')+`<div id="mAdj" hidden>${seg('mW','Onde',{cash:'Em dinheiro',bank:'Na conta'},'cash')}${seg('mD','Ajuste',{in:'Tenho a mais',out:'Tenho a menos'},'in')}</div>`+money('mV','Valor','',{req:1})+inp('mDesc','Descrição','',{ph:'Ex.: Depósito, saldo inicial'})+inp('mDate','Data',today(),{t:'date'})+'<p class="small mute" id="mHint"></p>',foot:actions('saveMv','Lançar')});
@@ -828,7 +841,7 @@ function formAppt(clientId='',pre={},editId=''){
   area('aNote','Observações',v.note)+
   (e?'':`<div class="fs"><h3>Gastos já feitos</h3>${(pre.items||[]).some(i=>i.c>0)?'<p class="small mute" style="margin-bottom:10px">O custo das peças do orçamento já vem aqui e será lançado ao agendar. Apague as linhas do que ainda não comprou.</p>':''}<div id="aExp"></div><p class="small mute" id="aExpNote" hidden>Em atendimentos repetidos, os gastos acima são lançados só no primeiro.</p></div><div class="fs"><h3>Repetição</h3>${seg('aRep','Repetir',{0:'Não',7:'Semanal',14:'Quinzenal',30:'Mensal'},'0')}<div id="aRepBox" hidden>${whole('aRepN','Quantas vezes a mais',4,{hint:'No máximo 52.'})}</div></div>`),
   foot:actions('saveAppt',e?'Salvar alterações':'Agendar')});
- const costRows=e?[]:(pre.items||[]).filter(i=>i.c>0).map(i=>({desc:i.d,value:i.c*i.q,cat:CATS[0]})),exps=e?()=>[]:rowEd('#aExp',[{k:'desc',l:'Descrição',p:'Ex.: SSD 480 GB'},{k:'value',l:'Valor (R$)',m:'money'},{k:'cat',l:'Categoria',o:CATS}],costRows,'Adicionar gasto','ex');
+ const costRows=e?[]:(pre.items||[]).filter(i=>i.c>0).map(i=>({desc:i.d,value:i.c*i.q,cat:CATS[0]})),exps=e?()=>[]:rowEd('#aExp',[{k:'desc',l:'Descrição',p:'Ex.: SSD 480 GB'},{k:'value',l:'Valor (R$)',m:'money'},{k:'cat',l:'Categoria',o:CATS},{k:'pay',l:'Pago com',o:['Na conta','Dinheiro']}],costRows,'Adicionar gasto','ex ex4');
  const warr=()=>{const cid=$('#aClient').value,l=activeWarr(cid,$('#aEquip').value,$('#aDate').value||day,editId),cur=$('#aWar').value||v.warrantyOf||'',old=byId(S.appts,v.warrantyOf);if(old&&old.clientId===cid&&!l.includes(old))l.push(old);$('#aWarBox').hidden=!l.length;$('#aWar').innerHTML=opt('','Não, é um serviço novo',cur)+l.map(a=>opt(a.id,`Sim, da ${osNo(a)}: ${a.service}${warrEnd(a)?' (até '+dbr(warrEnd(a))+')':''}`,cur)).join('')};
  const deps=()=>{const id=$('#aClient').value,eq=id?S.equips.filter(x=>x.clientId===id):[];$('#aEqBox').hidden=!eq.length;$('#aEquip').innerHTML=opt('','Nenhum',v.equipId)+eq.map(x=>opt(x.id,eqName(x),v.equipId)).join('');$('#aWar').innerHTML='';warr()};
  if(!e)wireNewClient('aClient');deps();$('#aClient').onchange=deps;$('#aEquip').onchange=warr;$('#aDate').onchange=warr;$('#aWar').onchange=()=>{if($('#aWar').value)$('#aValue').value='0,00'};
@@ -846,12 +859,15 @@ function formAppt(clientId='',pre={},editId=''){
    if(w.length&&!await ask({title:'Confira a agenda',text:w.slice(0,8).join('\n')+(w.length>8?'\ne mais '+(w.length-8):''),ok:'Salvar assim mesmo',cancel:'Mudar horário'}))return;
   }
   if(e){Object.assign(e,data);trimPend(editId);const f=e.finId&&byId(S.fin,e.finId);if(f){f.desc=cname(e.clientId)+' — '+service;f.value=e.value;f.date=date}}
-  else dates.forEach((d,i)=>{const id=uid();S.appts.push({id,os:S.meta.nextOs++,...data,date:d,status:STATUS[pre.status]&&!['done','cancel'].includes(pre.status)?pre.status:'pending',done:false,items:i?[]:(pre.items||[])});if(!i){ex.forEach(x=>S.fin.push({id:uid(),type:'out',desc:x.desc,value:x.value,date:today(),apptId:id,cat:x.cat,...((pre.items||[]).some(i=>i.c>0&&i.d===x.desc)?{item:x.desc}:{})}));const q=pre.quoteId&&byId(S.quotes,pre.quoteId);if(q){q.status='ok';q.apptId=id}}});
+  else dates.forEach((d,i)=>{const id=uid();S.appts.push({id,os:S.meta.nextOs++,...data,date:d,status:STATUS[pre.status]&&!['done','cancel'].includes(pre.status)?pre.status:'pending',done:false,items:i?[]:(pre.items||[])});if(!i){ex.forEach(x=>S.fin.push({id:uid(),type:'out',desc:x.desc,value:x.value,date:today(),apptId:id,cat:x.cat,pay:x.pay==='Dinheiro'?'cash':'other',...((pre.items||[]).some(i=>i.c>0&&i.d===x.desc)?{item:x.desc}:{})}));const q=pre.quoteId&&byId(S.quotes,pre.quoteId);if(q){q.status='ok';q.apptId=id}}});
   day=date;calMonth=date.slice(0,7);save();closeSheet();if(!e&&tab!=='os')go('agenda');else render();toast(e?'Alterações salvas.':dates.length>1?dates.length+' atendimentos agendados.':'Atendimento agendado.');
  };
 }
 
 /* ========== Ordem de serviço ========== */
+// Assinaturas ficam junto das fotos (IndexedDB), não no registro da OS: id fixo para os aparelhos chegarem ao mesmo resultado.
+const sigKind=k=>k==='sigIn'?'si':'so',sigId=(id,k,t='0')=>'sg-'+id+'-'+k+'-'+t,sigOf=(a,k)=>{const l=PH.filter(p=>p.a===a.id&&p.k===sigKind(k)).sort((x,y)=>x.id<y.id?-1:1),p=l[l.length-1];return p?{d:p.d,name:p.name,at:p.at}:a[k]||null};
+function moveSigs(){let ch=false;S.appts.forEach(a=>['sigIn','sigOut'].forEach(k=>{const g=a[k];if(!g||!g.d)return;if(validPhoto({id:sigId(a.id,k),a:a.id,k:sigKind(k),d:g.d})){if(!byId(PH,sigId(a.id,k)))PH.push({id:sigId(a.id,k),a:a.id,k:sigKind(k),d:g.d,name:g.name||'',at:g.at||''});delete a[k];ch=true}}));if(ch){savePh();save()}}
 function setOS(id,k,v){const a=byId(S.appts,id);if(a){a[k]=v;save()}}
 function setStatus(id,s){setOS(id,'status',s);openOS(id)}
 function osKpi(a){
@@ -867,10 +883,10 @@ function osItems(id,rd){
 }
 function openOS(id){
  const a=byId(S.appts,id);if(!a)return;
- const eqs=S.equips.filter(x=>x.clientId===a.clientId),w=warrEnd(a),of=byId(S.appts,a.warrantyOf),c=client(a.clientId),s=status(a),open=isOpen(a),rest=restOf(a),ex=expOf(id),pn=pendOf(id),n=PH.filter(p=>p.a===id).length;
+ const eqs=S.equips.filter(x=>x.clientId===a.clientId),w=warrEnd(a),of=byId(S.appts,a.warrantyOf),c=client(a.clientId),s=status(a),open=isOpen(a),rest=restOf(a),ex=expOf(id),pn=pendOf(id),n=PH.filter(p=>p.a===id&&(p.k==='a'||p.k==='d')).length;
  const left=(a.items||[]).filter(i=>i.c>0&&!ex.some(f=>f.item===i.d)).reduce((t,i)=>t+i.c*i.q,0),flow=['pending','diag','part','approval','ready'];
  const tx=(k,l,ph='')=>area('os_'+k,l,a[k],{ph,a:`oninput="setOS('${id}','${k}',this.value)"`});
- const sig=(k,l)=>`<div class="f"><span class="lb">${l}</span><div class="sig">${a[k]?`<img alt="Assinatura" src="${esc(a[k].d)}"><span class="small mute">${esc(a[k].name||'')} · ${dbr(a[k].at)}</span>`:''}${sbtn(a[k]?'Assinar de novo':'Colher assinatura',`signOS('${id}','${k}')`,'edit')}</div></div>`;
+ const sig=(k,l)=>`<div class="f"><span class="lb">${l}</span><div class="sig">${sigOf(a,k)?`<img alt="Assinatura" src="${esc(sigOf(a,k).d)}"><span class="small mute">${esc(sigOf(a,k).name||'')} · ${dbr(sigOf(a,k).at)}</span>`:''}${sbtn(sigOf(a,k)?'Assinar de novo':'Colher assinatura',`signOS('${id}','${k}')`,'edit')}</div></div>`;
  openSheet({wide:1,live:1,title:`<span class="mono">${osNo(a)}</span> ${stChip(a)}`,sub:esc(cname(a.clientId))+' — '+esc(a.service),body:
   (open?`<div class="flow" role="radiogroup" aria-label="Situação">${flow.map((k,i)=>`<button type="button" role="radio" aria-checked="${k===s}" class="${flow.indexOf(s)>i?'past':''}" onclick="setStatus('${id}','${k}')">${STATUS[k].replace('Pronto para retirar','Pronto').replace('Em diagnóstico','Diagnóstico')}</button>`).join('')}</div>`:'')+
   `<div id="osKw">${osKpi(a)}</div>${of?`<p class="orange" style="margin-bottom:10px">Retorno em garantia da ${osNo(of)}.</p>`:''}${w?`<p class="${w>=today()?'green':'mute'}" style="margin-bottom:10px">${w>=today()?'Em garantia até':'Garantia encerrada em'} ${dbr(w)}.</p>`:''}
@@ -892,7 +908,7 @@ function signOS(id,k){
  const cv=$('#sg'),x=cv.getContext('2d');let draw=false,used=false;
  const clear=()=>{x.fillStyle='#fff';x.fillRect(0,0,440,160);x.strokeStyle='#111';x.lineWidth=2.5;x.lineCap='round';used=false},pos=ev=>{const r=cv.getBoundingClientRect();return[(ev.clientX-r.left)*440/r.width,(ev.clientY-r.top)*160/r.height]};clear();
  cv.onpointerdown=ev=>{draw=true;x.beginPath();x.moveTo(...pos(ev));try{cv.setPointerCapture(ev.pointerId)}catch(e){}};cv.onpointermove=ev=>{if(draw){x.lineTo(...pos(ev));x.stroke();used=dirty=true}};cv.onpointerup=cv.onpointercancel=()=>{draw=false};
- $('#sgClear').onclick=clear;$('#sgSave').onclick=()=>{if(!used){toast('Faça a assinatura antes de salvar.',true);return}a[k]={d:cv.toDataURL('image/png'),name:val('#sgName'),at:today()};save();openOS(id)};
+ $('#sgClear').onclick=clear;$('#sgSave').onclick=()=>{if(!used){toast('Faça a assinatura antes de salvar.',true);return}delete a[k];PH=PH.filter(p=>!(p.a===a.id&&p.k===sigKind(k)));PH.push({id:sigId(a.id,k,Date.now().toString(36)),a:a.id,k:sigKind(k),d:cv.toDataURL('image/png'),name:val('#sgName'),at:today()});savePh();save();openOS(id)};
 }
 function printDoc(title,body,css=''){
  const w=isInstalled()?printFrame(title):window.open('','_blank')||printFrame(title);
@@ -921,7 +937,7 @@ function printOS(id){
  <table class="tb"><thead><tr><th class="n">ITEM</th><th>DESCRIÇÃO</th><th class="r">QTDE</th><th class="r">VALOR UN.</th><th class="r">TOTAL</th></tr></thead><tbody>${rows}</tbody></table>
  <div class="tt">${Math.abs(diff)>0.005?`<div><span>Subtotal</span><b>${brl(sub)}</b></div><div><span>${diff>0?'Desconto':'Acréscimo'}</span><b>${diff>0?'- ':'+ '}${brl(Math.abs(diff))}</b></div>`:''}<div class="gt"><span>TOTAL</span><b>${brl(tot)}</b></div></div>
  ${obs?`<div class="ob"><small>OBSERVAÇÕES</small><p>${esc(obs)}</p></div>`:''}
- <div class="sg"><div class="hs"><div class="ln">${esc(d.biz||'Prestador')}</div></div><div class="hs">${a.sigOut?`<img alt="" src="${esc(a.sigOut.d)}">`:''}<div class="ln">${esc(c.name||'Cliente')}</div></div></div></div>`,DOC_CSS+OS_CSS);
+ <div class="sg"><div class="hs"><div class="ln">${esc(d.biz||'Prestador')}</div></div><div class="hs">${sigOf(a,'sigOut')?`<img alt="" src="${esc(sigOf(a,'sigOut').d)}">`:''}<div class="ln">${esc(c.name||'Cliente')}</div></div></div></div>`,DOC_CSS+OS_CSS);
 }
 // Valor por extenso, em português ("mil e quinhentos reais").
 function extenso(v){
@@ -1022,6 +1038,13 @@ async function receive(fid,osId){const f=byId(S.fin,fid);if(!f)return;trimPend(f
 /* ========== Orçamentos ========== */
 function setQ(id,st){const q=byId(S.quotes,id);if(q){q.status=st;save();render()}}
 async function delQuote(id){if(await askDel('Excluir este orçamento?','Você poderá desfazer logo em seguida.')){const un=snapshot();S.quotes=S.quotes.filter(q=>q.id!==id);save();render();toast('Orçamento excluído.',0,un)}}
+// Garantias que vencem nos próximos 30 dias: boa hora para oferecer uma revisão.
+const warrSoon=()=>S.appts.filter(a=>status(a)==='done'&&Number(a.warrantyDays)>0&&!a.hideWarr).map(a=>({a,end:warrEnd(a)})).filter(x=>x.end&&x.end>=today()&&daysBetween(today(),x.end)<=30).sort((x,y)=>x.end<y.end?-1:1);
+function warrList(){
+ const l=warrSoon();
+ openSheet({live:1,title:'Garantias vencendo',sub:'Nos próximos 30 dias. Uma boa hora para oferecer uma revisão.',body:l.length?l.map(({a,end})=>{const c=client(a.clientId),d=daysBetween(today(),end);return `<div class="li wrap"><div class="grow"><b>${esc(c.name||'Cliente')}</b><div class="small mute">${esc(a.service||'Serviço')} · garantia até ${dbr(end)} (${d===0?'hoje':'em '+plural(d,'dia','dias')})</div></div>${hasPhone(c)?sbtn('WhatsApp',`warrMsg('${a.id}')`,'msg'):''}</div>`}).join(''):'<p class="mute">Nenhuma garantia vencendo nos próximos 30 dias.</p>'});
+}
+function warrMsg(id){const a=byId(S.appts,id),c=client(a.clientId);openWa(a.clientId,`Olá, ${c.name}! Aqui é ${S.meta.biz||'o seu técnico'}. A garantia do serviço *${a.service}* vai até ${dbr(warrEnd(a))}. Se quiser, posso passar aí para fazer uma revisão antes de vencer. Qualquer coisa é só falar!`)}
 function sendQuote(id,remind){const q=byId(S.quotes,id);q.sent=today();save();render();openWa(q.clientId,remind?`Olá, ${client(q.clientId).name}! Conseguiu ver o orçamento de *${q.title}* (${brl(qTotal(q))})?${q.valid&&q.valid>=today()?' Ele vale até '+dbr(q.valid)+'.':''} Fico à disposição para tirar dúvidas.`:qText(q))}
 // Logo e impressão do orçamento.
 const logoOk=()=>/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(S.meta.logo||'');
@@ -1162,7 +1185,7 @@ async function shareDoc(blob,name,title){
  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title});return}catch(e){if(e.name==='AbortError')return}}
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);toast('PDF baixado.');
 }
-async function pdfOS(id){const a=byId(S.appts,id);if(!a)return;const d=osDoc(a);d.sig=a.sigOut&&await imgJpeg(a.sigOut.d);await shareDoc(pdfQuote(d,await logoJpeg()),(osNo(a)+' - '+(d.cname||d.title)).replace(/[\\/:*?"<>|]/g,'')+'.pdf',osNo(a))}
+async function pdfOS(id){const a=byId(S.appts,id);if(!a)return;const d=osDoc(a);d.sig=sigOf(a,'sigOut')&&await imgJpeg(sigOf(a,'sigOut').d);await shareDoc(pdfQuote(d,await logoJpeg()),(osNo(a)+' - '+(d.cname||d.title)).replace(/[\\/:*?"<>|]/g,'')+'.pdf',osNo(a))}
 async function pdfQuoteShare(id){const q=byId(S.quotes,id);if(!q)return;const d=quoteDoc(q);await shareDoc(pdfQuote(d,await logoJpeg()),('Orcamento - '+(d.cname||d.title)).replace(/[\\/:*?"<>|]/g,'')+'.pdf','Orçamento')}
 async function sendQuotePdf(id){
  const q=byId(S.quotes,id);if(!q)return;
@@ -1222,6 +1245,7 @@ function applyTheme(){const t=S.meta.theme,dark=t==='dark'||(t!=='light'&&matchM
 function keepSettings(){Object.assign(S.meta,{nav:$('#sNav').value,biz:val('#sB'),pix:val('#sP'),doc:val('#sDoc'),addr:val('#sAddr'),tel:val('#sTel'),mail:val('#sMail'),theme:$('#sT').value,warranty:int('#sW',0,3650,90),quoteValid:int('#sQ',1,365,15),followUp:int('#sF',1,365,3)});save();applyTheme()}
 /* HISTÓRICO DE VERSÕES: para lançar uma nova, copie um bloco, cole NO TOPO e edite. O primeiro da lista é a versão atual. */
 const VERSOES=[
+ {v:'1.7',d:'10/12/2026',m:['Conferir saldos: você digita o que tem em mãos e na conta, o app mostra a diferença e acerta','Garantias vencendo nos próximos 30 dias aparecem no Painel, com mensagem de WhatsApp para oferecer revisão','Gastos lançados no agendamento perguntam se foram pagos em dinheiro ou na conta','Assinaturas guardadas junto das fotos, deixando a OS mais leve','Testes automáticos rodam antes de cada publicação']},
  {v:'1.6',d:'10/12/2026',m:['Removidos os atalhos do teclado (Ctrl K, N, 1 a 6) e a seção Atalhos do teclado em Ajustes']},
  {v:'1.5',d:'10/12/2026',m:['Histórico de versões fica só dentro de Ajustes, em Versão do app']},
  {v:'1.4',d:'10/12/2026',m:['Histórico de versões no menu lateral, com a versão atual e o que mudou em cada uma','Orçamento de OS em aberto: some o menu de três pontos vazio']},
@@ -1297,7 +1321,7 @@ if(TABS[location.hash.slice(1)])tab=location.hash.slice(1);
 (async()=>{
  if(!await claimTab())return;
  const dataOk=loadData();try{PH=await Local.load()}catch(e){toast('Não foi possível abrir as fotos. Feche o app e abra de novo.',true)}
- migrate();if(dataOk)save();applyTheme();render();enter();Cloud.start();window.ready=true;
+ migrate();moveSigs();if(dataOk)save();applyTheme();render();enter();Cloud.start();window.ready=true;
 
  verBtnPaint();
  setTimeout(async()=>{if(navigator.onLine&&await verCheck(true))toast('Há uma versão nova do app. Abra Ajustes e toque em Atualizar agora.')},4000);

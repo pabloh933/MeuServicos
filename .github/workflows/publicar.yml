@@ -44,6 +44,18 @@ jobs:
 
           echo "Firebase validado com sucesso."
 
+      # 2b. Testes rápidos (se a instalação do navegador de teste falhar, a publicação segue; se um teste falhar, não publica)
+      - name: Preparar navegador de teste
+        id: pw
+        continue-on-error: true
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Testes rápidos do app
+        if: steps.pw.outcome == 'success'
+        run: node tests/smoke.js
+
       # 3. Atualizar versão
       - name: Atualizar versão do sistema
         run: |
