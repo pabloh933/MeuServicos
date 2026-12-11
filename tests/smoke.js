@@ -62,9 +62,13 @@ const ok = (c, msg) => { if (!c) { falhas++; console.error('FALHOU: ' + msg); } 
   });
   ok(sg.fora && sg.dentro && sg.fotos === 0, 'assinatura guardada junto das fotos e sem contar como foto');
 
+  // Lista que o app manda ao servidor de avisos
+  const av = await pg.evaluate(() => { const l = Push.items(); return { tipos: [...new Set(l.map(x => x.k))].sort(), ag: l.filter(x => x.k === 'ag').length, tudoComData: l.every(x => /^\d{4}-\d\d-\d\d$/.test(x.d) && x.n) }; });
+  ok(av.ag === 1 && av.tudoComData && av.tipos.includes('gv'), 'lista de avisos tem atendimento do dia e garantia, todos com data e nome (tipos: ' + av.tipos + ')');
+
   // Telas e janelas principais abrem sem erro
   for (const t of ['painel', 'agenda', 'os', 'clientes', 'orc', 'fin']) { await pg.evaluate(t => navTo(t), t); await pg.waitForTimeout(150); }
-  for (const js of ["formSettings()", "openVersoes()", "warrList()", "formCashMove()", "openOS('aT')", "openOS('aO')", "formAppt()", "printQuote && 0"]) {
+  for (const js of ["formSettings()", "pushHTML()", "openVersoes()", "warrList()", "formCashMove()", "openOS('aT')", "openOS('aO')", "formAppt()", "printQuote && 0"]) {
     await pg.evaluate(js => { try { eval(js); } catch (e) { throw e; } const d = document.querySelector('dialog[open]'); if (d) d.close(); }, js);
   }
   ok(erros.length === 0, 'nenhum erro na tela' + (erros.length ? ': ' + erros.join(' | ') : ''));

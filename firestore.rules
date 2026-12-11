@@ -2,6 +2,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
     // Cada conta só lê e grava os próprios registros. Nada é apagado de verdade: exclusões viram uma marca.
+    // Cadastro dos avisos no celular: um documento por aparelho, com o id uid.aparelho.
+    // Só quem é dono escreve. Quem envia os avisos (o GitHub Actions) usa a conta de serviço, que não passa por estas regras.
+    match /push/{id} {
+      allow get, delete: if request.auth != null && id.matches(request.auth.uid + '[.].+');
+      allow create, update: if request.auth != null && id.matches(request.auth.uid + '[.].+')
+        && request.resource.data.keys().hasOnly(['j'])
+        && request.resource.data.j is string
+        && request.resource.data.j.size() < 30000;
+    }
     match /users/{uid}/items/{item} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid

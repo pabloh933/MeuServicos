@@ -333,7 +333,14 @@ const Cloud = (() => {
   }
   // Um backup restaurado passa a valer para todos os aparelhos: mantém o vínculo com a nuvem.
   const tag = () => ({ syncGen: S.meta.syncGen, syncUid: S.meta.syncUid });
-  return { start, sync, changed, panel, login, reset, logout, wipeLocal, paint, tag, get state() { return state; }, get on() { return enabled && !!auth; }, get enabled() { return enabled; }, pending: () => pendingKeys() };
+  // Cadastro dos avisos no celular: um documento por aparelho (push/uid.aparelho), lido pelo servidor de envio.
+  async function pushDoc(dev, obj) {
+    if (!auth || !enabled) throw err('ENTRAR');
+    const url = FS + `${ROOT}/push/${auth.uid}.${dev}`;
+    const r = await fetch(url, { method: obj ? 'PATCH' : 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await bearer() }, body: obj ? JSON.stringify({ fields: { j: { stringValue: JSON.stringify(obj) } } }) : undefined, signal: AbortSignal.timeout(30000) }).catch(() => { throw err('REDE'); });
+    if (!r.ok && !(obj === null && r.status === 404)) throw Object.assign(err('HTTP' + r.status), { http: r.status });
+  }
+  return { pushDoc, start, sync, changed, panel, login, reset, logout, wipeLocal, paint, tag, get state() { return state; }, get on() { return enabled && !!auth; }, get enabled() { return enabled; }, pending: () => pendingKeys() };
 })();
 
 /* Só uma aba por vez usa os dados, para uma não apagar o que a outra gravou. */

@@ -1,0 +1,37 @@
+# Envia os avisos do Meu Serviço para os aparelhos que ativaram em Ajustes. Roda sozinho a cada 10 minutos.
+# Precisa dos segredos FIREBASE_SERVICE_ACCOUNT e VAPID_PRIVATE_KEY (veja PUBLICAR.md, passo 6). Sem eles, não faz nada.
+name: Avisos
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: 'Enviar agora, ignorando o horário escolhido (para testar)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      FORCAR: ${{ inputs.forcar }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Conferir a lógica
+        run: node avisos/montar.teste.mjs
+      - name: Instalar dependências
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT != '' }}
+        run: npm install --omit=dev --no-audit --no-fund --prefix avisos
+      - name: Enviar avisos
+        run: node avisos/enviar.mjs

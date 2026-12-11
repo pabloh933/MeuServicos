@@ -78,3 +78,19 @@ git push
 ```
 
 O GitHub publica sozinho. A mudança aparece depois de fechar e abrir o app. Se mudar o `firestore.rules`, repita o passo 3.
+
+## Avisos no celular (opcional)
+
+Com isto, o app avisa no celular, mesmo fechado, os atendimentos de hoje e amanhã, o que está a receber, garantias vencendo e orçamentos sem resposta. Quem manda é o GitHub, a cada 10 minutos, de graça. Depende da nuvem já configurada.
+
+1. **Regras:** copie o conteúdo de `firestore.rules` e publique em **Firestore Database > Regras** (há uma regra nova para o cadastro dos avisos).
+2. **Chave do servidor:** no Firebase, abra **Configurações do projeto > Contas de serviço** e clique em **Gerar nova chave privada**. Vai baixar um arquivo `.json`.
+3. **Segredos no GitHub:** em **Settings > Secrets and variables > Actions > New repository secret**, crie dois:
+   - `FIREBASE_SERVICE_ACCOUNT`: cole **todo** o conteúdo do arquivo `.json`.
+   - `VAPID_PRIVATE_KEY`: a chave privada dos avisos (a pública já está no `app/config.js`, campo `vapid`).
+4. **Testar:** na aba **Actions**, escolha **Avisos**, clique em **Run workflow**, marque **Enviar agora** e rode. No log deve aparecer "Enviados: 1" (ou mais).
+5. **Em cada aparelho:** abra o app, entre na nuvem, vá em **Ajustes > Avisos no celular** e toque em **Ativar avisos neste aparelho**. No iPhone o app precisa estar instalado na tela inicial (iOS 16.4 ou mais novo).
+
+O app manda ao servidor só uma lista curta (nome do cliente, data e valor), no seu cadastro, que só você lê. O log do GitHub é público, mas o programa não escreve nomes nem valores nele.
+Para trocar as chaves, rode `node avisos/gerar-chaves.mjs`, ponha a pública em `app/config.js`, a privada no segredo `VAPID_PRIVATE_KEY`, e ative os avisos de novo em cada aparelho.
+O GitHub desliga agendamentos de repositórios sem atividade por 60 dias. Se isso acontecer, reative em **Actions > Avisos**.

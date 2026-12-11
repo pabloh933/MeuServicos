@@ -226,7 +226,7 @@ function loadData(){try{const raw=localStorage.getItem('ms_data');if(raw)S=Objec
 loadData();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const save=()=>{if(dead)return;undoFn=null;try{autoSync();localStorage.setItem('ms_data',JSON.stringify(S));Cloud.changed()}catch(e){toast('Não foi possível salvar. Exporte um backup e libere espaço no navegador.',true)}};
+const save=()=>{if(dead)return;undoFn=null;try{autoSync();localStorage.setItem('ms_data',JSON.stringify(S));Cloud.changed();pushLater()}catch(e){toast('Não foi possível salvar. Exporte um backup e libere espaço no navegador.',true)}};
 const savePh=()=>{if(dead)return false;if(Local.savePhotos(PH)){Cloud.changed();return true}toast('Não foi possível guardar fotos neste navegador.',true);return false};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const pad=n=>String(n).padStart(2,'0');
@@ -1045,6 +1045,65 @@ function warrList(){
  openSheet({live:1,title:'Garantias vencendo',sub:'Nos próximos 30 dias. Uma boa hora para oferecer uma revisão.',body:l.length?l.map(({a,end})=>{const c=client(a.clientId),d=daysBetween(today(),end);return `<div class="li wrap"><div class="grow"><b>${esc(c.name||'Cliente')}</b><div class="small mute">${esc(a.service||'Serviço')} · garantia até ${dbr(end)} (${d===0?'hoje':'em '+plural(d,'dia','dias')})</div></div>${hasPhone(c)?sbtn('WhatsApp',`warrMsg('${a.id}')`,'msg'):''}</div>`}).join(''):'<p class="mute">Nenhuma garantia vencendo nos próximos 30 dias.</p>'});
 }
 function warrMsg(id){const a=byId(S.appts,id),c=client(a.clientId);openWa(a.clientId,`Olá, ${c.name}! Aqui é ${S.meta.biz||'o seu técnico'}. A garantia do serviço *${a.service}* vai até ${dbr(warrEnd(a))}. Se quiser, posso passar aí para fazer uma revisão antes de vencer. Qualquer coisa é só falar!`)}
+/* ========== Avisos no celular (enviados por um servidor, mesmo com o app fechado) ========== */
+const Push={
+ sup:()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window,
+ key:()=>(window.MS_CLOUD||{}).vapid||'',
+ dev(){let d=localStorage.getItem('ms_dev');if(!d){d=uid();localStorage.setItem('ms_dev',d)}return d},
+ on:()=>localStorage.getItem('ms_push')==='1',
+ hour:()=>{const h=+localStorage.getItem('ms_push_h');return Number.isInteger(h)&&h>=5&&h<=20?h:8},
+ // O que o servidor pode avisar: atendimentos dos próximos 14 dias, o que está a receber, garantias e orçamentos sem resposta.
+ items(){
+  const T=today(),nm=id=>String(client(id).name||'Cliente').slice(0,40),out=[];
+  S.appts.filter(a=>isOpen(a)&&a.date>=T&&a.date<=addDays(T,14)).forEach(a=>out.push({k:'ag',d:a.date,t:a.time||'',n:nm(a.clientId)}));
+  recvRows().forEach(r=>out.push({k:'rc',d:r.d||addDays(r.a.doneDate||r.a.date||T,3),v:r.v,n:nm(r.a.clientId)}));
+  warrSoon().forEach(x=>out.push({k:'gv',d:x.end,n:nm(x.a.clientId)}));
+  quietQuotes().forEach(q=>out.push({k:'oq',d:addDays(q.sent||q.date,S.meta.followUp),n:nm(q.clientId)}));
+  return out.slice(0,150);
+ },
+ last:'',
+ async sync(force){
+  if(!Push.on()||!Cloud.on)return;
+  const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+  if(!sub){localStorage.removeItem('ms_push');return}
+  const j=sub.toJSON(),body={sub:{endpoint:j.endpoint,keys:j.keys},hour:Push.hour(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo',items:Push.items()},q=+localStorage.getItem('ms_push_q')||0;if(q&&Date.now()-q<864e5)body.q=q;const sig=JSON.stringify(body);
+  if(!force&&sig===Push.last)return;
+  await Cloud.pushDoc(Push.dev(),{...body,u:Date.now()});Push.last=sig;
+ }
+};
+let pushT;function pushLater(){clearTimeout(pushT);pushT=setTimeout(()=>{try{if(Push.on())Push.sync().catch(()=>{})}catch(e){}},4000)}
+const b64u=v=>{const r=atob((v+'='.repeat((4-v.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+function pushHTML(){
+ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);let h;
+ if(!Push.sup())h=ios&&!isInstalled()?'No iPhone, instale o app (Compartilhar › Adicionar à Tela de Início) e abra pelo ícone. Só então dá para ativar os avisos.':'Este navegador não aceita notificações.';
+ else if(!Push.key())h='Os avisos ainda não foram configurados neste app.';
+ else if(!Cloud.on)h='Entre na nuvem primeiro. O aviso é enviado por um servidor, que precisa saber dos seus atendimentos e do que está a receber.';
+ else if(Notification.permission==='denied')h='As notificações estão bloqueadas para este app. Libere nas configurações do aparelho ou do navegador e volte aqui.';
+ else if(Push.on())h=`<p class="small mute" style="margin-bottom:10px">Ativados neste aparelho. No máximo um aviso por dia, com os atendimentos de hoje e amanhã, o que está a receber, garantias vencendo e orçamentos sem resposta.</p>${sel('pH','Horário do aviso',[6,7,8,9,10,12,18,20].map(x=>opt(x,x+'h',Push.hour())).join(''),{a:'onchange="pushHour(this.value)"'})}<div class="row wrap">${btn('Testar neste aparelho','pushTest()',{i:'msg'})}${btn('Testar em todos','pushTestAll()',{i:'msg'})}${btn('Desativar','pushOff()',{i:'trash'})}</div>`;
+ else h=`<p class="small mute" style="margin-bottom:10px">Receba no celular um aviso dos atendimentos do dia, do que está a receber e das garantias vencendo, mesmo com o app fechado.</p><div class="row wrap">${btn('Ativar avisos neste aparelho','pushOn()',{i:'msg'})}</div>`;
+ return `<div class="fs"><h3>Avisos no celular</h3>${h.startsWith('<')?h:`<p class="small mute">${h}</p>`}</div>`;
+}
+async function pushOn(){
+ try{
+  if(await Notification.requestPermission()!=='granted'){toast('Permissão negada. Libere as notificações nas configurações.',true);keepSettings();formSettings();return}
+  const reg=await navigator.serviceWorker.ready,old=await reg.pushManager.getSubscription();if(old)await old.unsubscribe();
+  await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(Push.key())});
+  localStorage.setItem('ms_push','1');await Push.sync(true);toast('Avisos ativados neste aparelho.');
+ }catch(e){localStorage.removeItem('ms_push');toast('Não foi possível ativar os avisos: '+(e.message||e.name),true)}
+ keepSettings();formSettings();
+}
+async function pushOff(){
+ try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();await Cloud.pushDoc(Push.dev(),null).catch(()=>{})}catch(e){}
+ localStorage.removeItem('ms_push');Push.last='';toast('Avisos desativados neste aparelho.');keepSettings();formSettings();
+}
+function pushHour(v){localStorage.setItem('ms_push_h',v);Push.sync(true).then(()=>toast('Horário salvo.')).catch(()=>toast('Não foi possível salvar o horário agora.',true))}
+async function pushTest(){
+ try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('Meu Serviço',{body:'Teste: as notificações estão funcionando neste aparelho.',icon:'icons/icon-192.png',tag:'ms-teste'})}catch(e){toast('Não foi possível mostrar o teste.',true)}
+}
+async function pushTestAll(){
+ try{localStorage.setItem('ms_push_q',Date.now());await Push.sync(true);pushTest();toast('Pedido enviado. Os outros aparelhos recebem o teste em até 10 minutos.')}
+ catch(e){toast('Não foi possível pedir o teste agora. Confira a conexão.',true)}
+}
 function sendQuote(id,remind){const q=byId(S.quotes,id);q.sent=today();save();render();openWa(q.clientId,remind?`Olá, ${client(q.clientId).name}! Conseguiu ver o orçamento de *${q.title}* (${brl(qTotal(q))})?${q.valid&&q.valid>=today()?' Ele vale até '+dbr(q.valid)+'.':''} Fico à disposição para tirar dúvidas.`:qText(q))}
 // Logo e impressão do orçamento.
 const logoOk=()=>/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(S.meta.logo||'');
@@ -1245,6 +1304,7 @@ function applyTheme(){const t=S.meta.theme,dark=t==='dark'||(t!=='light'&&matchM
 function keepSettings(){Object.assign(S.meta,{nav:$('#sNav').value,biz:val('#sB'),pix:val('#sP'),doc:val('#sDoc'),addr:val('#sAddr'),tel:val('#sTel'),mail:val('#sMail'),theme:$('#sT').value,warranty:int('#sW',0,3650,90),quoteValid:int('#sQ',1,365,15),followUp:int('#sF',1,365,3)});save();applyTheme()}
 /* HISTÓRICO DE VERSÕES: para lançar uma nova, copie um bloco, cole NO TOPO e edite. O primeiro da lista é a versão atual. */
 const VERSOES=[
+ {v:'1.8',d:'11/12/2026',m:['Avisos no celular, mesmo com o app fechado: atendimentos de hoje e amanhã, o que está a receber, garantias vencendo e orçamentos sem resposta (Ajustes › Avisos no celular)']},
  {v:'1.7',d:'10/12/2026',m:['Conferir saldos: você digita o que tem em mãos e na conta, o app mostra a diferença e acerta','Garantias vencendo nos próximos 30 dias aparecem no Painel, com mensagem de WhatsApp para oferecer revisão','Gastos lançados no agendamento perguntam se foram pagos em dinheiro ou na conta','Assinaturas guardadas junto das fotos, deixando a OS mais leve','Testes automáticos rodam antes de cada publicação']},
  {v:'1.6',d:'10/12/2026',m:['Removidos os atalhos do teclado (Ctrl K, N, 1 a 6) e a seção Atalhos do teclado em Ajustes']},
  {v:'1.5',d:'10/12/2026',m:['Histórico de versões fica só dentro de Ajustes, em Versão do app']},
@@ -1290,7 +1350,7 @@ async function verApply(){
 }
 function formSettings(){
  const m=S.meta,kb=Math.round(((localStorage.getItem('ms_data')||'').length+PH.reduce((n,p)=>n+p.d.length,0))/1024);
- openSheet({title:'Ajustes',body:inp('sB','Seu nome ou da empresa',m.biz,{hint:'Aparece no menu, na OS e no recibo.'})+inp('sP','Chave Pix',m.pix,{mono:1,hint:'Vai junto nas mensagens de cobrança.',a:'spellcheck="false" autocapitalize="none"'})+seg('sNav','App de rotas',{waze:'Waze',maps:'Google Maps'},S.meta.nav==='maps'?'maps':'waze',{hint:'É o que abre ao tocar em Rota ou no pino do cliente.'})+`<div class="fs"><h3>Orçamento impresso</h3><p class="small mute" style="margin-bottom:10px">Estes dados aparecem no topo do orçamento em PDF.</p>${inp('sDoc','CPF/CNPJ',m.doc,{mono:1})}${inp('sAddr','Endereço',m.addr,{ph:'Rua, número - Bairro - Cidade - UF - CEP'})}<div class="g2">${inp('sTel','Telefone',m.tel,{t:'tel',ph:'(61) 99999-9999'})}${inp('sMail','E-mail',m.mail,{t:'email',a:'autocapitalize="none" spellcheck="false"'})}</div><div data-nodirty><span class="small mute">Logo</span><div class="row wrap" style="margin-top:6px;align-items:center"><img id="logoPrev" alt="Logo" ${logoOk()?`src="${m.logo}"`:'hidden'} style="height:48px;max-width:120px;object-fit:contain;border-radius:8px;background:#fff">${btn(logoOk()?'Trocar logo':'Escolher logo',"$('#logoFile').click()",{i:'up'})}${logoOk()?btn('Remover','delLogo()',{i:'trash'}):''}<input id="logoFile" type="file" accept="image/*" hidden onchange="setLogo(this)"></div></div></div>`+seg('sT','Aparência',{auto:'Automática',light:'Clara',dark:'Escura'},m.theme||'auto')+`<div class="fs"><h3>Padrões</h3>${whole('sW','Garantia dos serviços novos',m.warranty,{suf:'<span>dias</span>'})}${whole('sQ','Validade do orçamento',m.quoteValid,{suf:'<span>dias</span>'})}${whole('sF','Avisar orçamento sem resposta após',m.followUp,{suf:'<span>dias</span>'})}</div><div class="fs"><h3>Aplicativo e nuvem</h3><div class="row wrap">${btn('Nuvem','keepSettings();Cloud.panel()',{i:'cloud'})}${isInstalled()?'':btn('Instalar o app','installApp()',{i:'down'})}</div></div><div class="fs"><h3>Versão do app</h3><p class="small" id="verSt" role="status">Verificando...</p><p class="small mute" style="margin:-4px 0 10px">Versão ${VERSOES[0].v} · ${VERSOES[0].d}</p><div class="row wrap">${btn('Verificar atualização',"verCheck()",{i:'down'})}<button type="button" class="btn pri" id="verBtn" onclick="verApply()" hidden>Atualizar agora</button><button type="button" class="btn" onclick="openVersoes()">Histórico de versões · v${VERSOES[0].v}${verVista()!==VERSOES[0].v?' <em class="vnovo">NOVO</em>':''}</button></div></div><div class="fs"><h3>Backup</h3><p class="small mute" style="margin-bottom:10px">${Cloud.on?'Os dados ficam neste aparelho e na sua conta':'Os dados ficam só neste navegador'} (${kb.toLocaleString('pt-BR')} KB usados). ${m.lastBackup?'Último backup: '+dbr(m.lastBackup)+'.':'Nenhum backup feito.'}</p><div class="row wrap">${btn('Exportar backup','backup()',{i:'down'})}${btn('Importar backup',"$('#restoreFile').click()",{i:'up'})}<input id="restoreFile" type="file" accept=".json,application/json" hidden onchange="restoreBackup(this)"></div></div>`,foot:`<button type="button" class="btn" onclick="tryClose()">Cancelar</button><button type="button" class="btn pri" data-primary onclick="keepSettings();closeSheet();render();toast('Ajustes salvos.')">Salvar ajustes</button>`});
+ openSheet({title:'Ajustes',body:inp('sB','Seu nome ou da empresa',m.biz,{hint:'Aparece no menu, na OS e no recibo.'})+inp('sP','Chave Pix',m.pix,{mono:1,hint:'Vai junto nas mensagens de cobrança.',a:'spellcheck="false" autocapitalize="none"'})+seg('sNav','App de rotas',{waze:'Waze',maps:'Google Maps'},S.meta.nav==='maps'?'maps':'waze',{hint:'É o que abre ao tocar em Rota ou no pino do cliente.'})+`<div class="fs"><h3>Orçamento impresso</h3><p class="small mute" style="margin-bottom:10px">Estes dados aparecem no topo do orçamento em PDF.</p>${inp('sDoc','CPF/CNPJ',m.doc,{mono:1})}${inp('sAddr','Endereço',m.addr,{ph:'Rua, número - Bairro - Cidade - UF - CEP'})}<div class="g2">${inp('sTel','Telefone',m.tel,{t:'tel',ph:'(61) 99999-9999'})}${inp('sMail','E-mail',m.mail,{t:'email',a:'autocapitalize="none" spellcheck="false"'})}</div><div data-nodirty><span class="small mute">Logo</span><div class="row wrap" style="margin-top:6px;align-items:center"><img id="logoPrev" alt="Logo" ${logoOk()?`src="${m.logo}"`:'hidden'} style="height:48px;max-width:120px;object-fit:contain;border-radius:8px;background:#fff">${btn(logoOk()?'Trocar logo':'Escolher logo',"$('#logoFile').click()",{i:'up'})}${logoOk()?btn('Remover','delLogo()',{i:'trash'}):''}<input id="logoFile" type="file" accept="image/*" hidden onchange="setLogo(this)"></div></div></div>`+seg('sT','Aparência',{auto:'Automática',light:'Clara',dark:'Escura'},m.theme||'auto')+`<div class="fs"><h3>Padrões</h3>${whole('sW','Garantia dos serviços novos',m.warranty,{suf:'<span>dias</span>'})}${whole('sQ','Validade do orçamento',m.quoteValid,{suf:'<span>dias</span>'})}${whole('sF','Avisar orçamento sem resposta após',m.followUp,{suf:'<span>dias</span>'})}</div>${pushHTML()}<div class="fs"><h3>Aplicativo e nuvem</h3><div class="row wrap">${btn('Nuvem','keepSettings();Cloud.panel()',{i:'cloud'})}${isInstalled()?'':btn('Instalar o app','installApp()',{i:'down'})}</div></div><div class="fs"><h3>Versão do app</h3><p class="small" id="verSt" role="status">Verificando...</p><p class="small mute" style="margin:-4px 0 10px">Versão ${VERSOES[0].v} · ${VERSOES[0].d}</p><div class="row wrap">${btn('Verificar atualização',"verCheck()",{i:'down'})}<button type="button" class="btn pri" id="verBtn" onclick="verApply()" hidden>Atualizar agora</button><button type="button" class="btn" onclick="openVersoes()">Histórico de versões · v${VERSOES[0].v}${verVista()!==VERSOES[0].v?' <em class="vnovo">NOVO</em>':''}</button></div></div><div class="fs"><h3>Backup</h3><p class="small mute" style="margin-bottom:10px">${Cloud.on?'Os dados ficam neste aparelho e na sua conta':'Os dados ficam só neste navegador'} (${kb.toLocaleString('pt-BR')} KB usados). ${m.lastBackup?'Último backup: '+dbr(m.lastBackup)+'.':'Nenhum backup feito.'}</p><div class="row wrap">${btn('Exportar backup','backup()',{i:'down'})}${btn('Importar backup',"$('#restoreFile').click()",{i:'up'})}<input id="restoreFile" type="file" accept=".json,application/json" hidden onchange="restoreBackup(this)"></div></div>`,foot:`<button type="button" class="btn" onclick="tryClose()">Cancelar</button><button type="button" class="btn pri" data-primary onclick="keepSettings();closeSheet();render();toast('Ajustes salvos.')">Salvar ajustes</button>`});
  verCheck();
 }
 async function backup(){const day=today();const name='meu-servico-backup-'+today()+'.json',blob=new Blob([JSON.stringify({...S,photos:PH})],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
