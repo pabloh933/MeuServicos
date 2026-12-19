@@ -1015,9 +1015,18 @@ async function delClient(id){
 async function delFin(id,osId){const g=byId(S.fin,id);if(!g||!await askDel('Excluir este lançamento?',g.xf?'A transferência inteira será desfeita e os saldos recalculados.':'O saldo será recalculado.'))return;const un=snapshot();S.fin=S.fin.filter(x=>x.id!==id&&!(g.xf&&x.xf===g.xf));const a=S.appts.find(a=>a.finId===id);if(a)a.finId=null;save();render();if(osId)openOS(osId);toast('Lançamento excluído.',0,un)}
 function formFin(){
  const links=[...S.appts].filter(a=>status(a)!=='cancel').sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,60);
- openSheet({title:'Novo lançamento',body:seg('fType','Tipo',{in:'Entrada',out:'Gasto'},'in')+money('fValue','Valor','',{req:1})+inp('fDesc','Descrição','',{req:1,ph:'Ex.: Cabo de rede'})+inp('fDate','Data',today(),{t:'date'})+seg('fPay','Forma de pagamento',{cash:'Dinheiro',other:'Na conta (Pix, cartão)'},'other')+`<div id="linkBox" hidden>${sel('fCat','Categoria',CATS.map(c=>opt(c,c)).join(''))}${sel('fLink','Serviço ligado a este gasto',opt('','Nenhum, é um gasto geral')+links.map(a=>opt(a.id,osNo(a)+' · '+apptLabel(a.id))).join(''))}</div>`,foot:actions('saveFin','Lançar')});
- $('#fType').onchange=()=>{$('#linkBox').hidden=$('#fType').value!=='out'};
- $('#saveFin').onclick=()=>{const type=$('#fType').value,value=num('#fValue'),desc=val('#fDesc'),date=$('#fDate').value||today();if(!(value>0))return fail('#fValue','Informe um valor maior que zero.');if(!desc)return fail('#fDesc','Informe a descrição.');const f={id:uid(),type,desc,value,date,pay:$('#fPay').value};if(type==='out'){f.cat=$('#fCat').value;if($('#fLink').value)f.apptId=$('#fLink').value}S.fin.push(f);month=date.slice(0,7);save();closeSheet();render();toast('Lançamento salvo.')};
+ openSheet({wide:1,title:'Novo lançamento',sub:'Entrada ou gasto, com quantos itens precisar',body:`<div class="two">${seg('fType','Tipo',{in:'Entrada',out:'Gasto'},'out')}${seg('fPay','Forma de pagamento',{cash:'Dinheiro',other:'Na conta (Pix, cartão)'},'other')}</div><div class="two">${inp('fDate','Data',today(),{t:'date'})}<div id="linkBox">${sel('fCat','Categoria',CATS.map(c=>opt(c,c)).join(''))}</div></div><div id="fLinkBox">${sel('fLink','Serviço ligado a este gasto',opt('','Nenhum, é um gasto geral')+links.map(a=>opt(a.id,osNo(a)+' · '+apptLabel(a.id))).join(''))}</div><div class="fs"><h3 id="fItT">Materiais e gastos</h3><p class="small mute">Cada item vira um lançamento no Financeiro.</p><div id="fI"></div></div><div class="tot" id="fSum" aria-live="polite"></div>`,foot:actions('saveFin','Lançar')});
+ const read=rowEd('#fI',[{k:'d',l:'Descrição',p:'Ex.: Cabo de rede'},{k:'q',l:'Qtd.',m:'int'},{k:'v',l:'Valor un.',m:'money'}],[{q:1}],'Adicionar item','',()=>show());
+ const lines=()=>read().filter(i=>i.d||i.v);
+ const show=()=>{const l=lines(),t=cents(l.reduce((n,i)=>n+(i.q||1)*(Number(i.v)||0),0));$('#fSum').innerHTML=`<div class="b"><span>Total (${plural(l.length,'item','itens')})</span><span>${brl(t)}</span></div>`};
+ $('#fType').onchange=()=>{const o=$('#fType').value==='out';$('#linkBox').hidden=!o;$('#fLinkBox').hidden=!o;$('#fItT').textContent=o?'Materiais e gastos':'Valores recebidos'};
+ show();
+ $('#saveFin').onclick=()=>{const type=$('#fType').value,date=$('#fDate').value||today(),l=lines();
+  if(!l.length){$('#fI .add').click();return fail($('#fI [data-k=d]'),'Inclua ao menos um item.')}
+  const bad=l.find(i=>!i.d);if(bad)return fail(bad._el.querySelector('[data-k=d]'),'Descreva o item.');
+  const zero=l.find(i=>!((i.q||1)*(Number(i.v)||0)>0));if(zero)return fail(zero._el.querySelector('[data-k=v]'),'Informe um valor maior que zero.');
+  l.forEach(i=>{const f={id:uid(),type,desc:(i.q||1)>1?i.d+' ('+(i.q||1)+'x)':i.d,value:cents((i.q||1)*Number(i.v)),date,pay:$('#fPay').value};if(type==='out'){f.cat=$('#fCat').value;if($('#fLink').value)f.apptId=$('#fLink').value}S.fin.push(f)});
+  month=date.slice(0,7);save();closeSheet();render();toast(l.length>1?l.length+' lançamentos salvos.':'Lançamento salvo.')};
 }
 function formExpense(id){
  const a=byId(S.appts,id);if(!a)return;
@@ -1305,6 +1314,7 @@ function applyTheme(){const t=S.meta.theme,dark=t==='dark'||(t!=='light'&&matchM
 function keepSettings(){Object.assign(S.meta,{nav:$('#sNav').value,biz:val('#sB'),pix:val('#sP'),doc:val('#sDoc'),addr:val('#sAddr'),tel:val('#sTel'),mail:val('#sMail'),theme:$('#sT').value,warranty:int('#sW',0,3650,90),quoteValid:int('#sQ',1,365,15),followUp:int('#sF',1,365,3)});save();applyTheme()}
 /* HISTÓRICO DE VERSÕES: para lançar uma nova, copie um bloco, cole NO TOPO e edite. O primeiro da lista é a versão atual. */
 const VERSOES=[
+ {v:'2.1',d:'19/12/2026',m:['Novo lançamento agora é igual ao do orçamento: lista de itens (descrição, quantidade e valor), então dá para lançar vários materiais de uma vez e ligar ao serviço']},
  {v:'2.0',d:'19/12/2026',m:['Financeiro: o quadro "Onde está o seu dinheiro" mostra só os saldos; transferências e acertos ficam recolhidos em uma lista à parte, sem repetir os lançamentos do mês']},
  {v:'1.9',d:'19/12/2026',m:['Botão Rota na Agenda: abre o endereço do cliente no Waze ou no Google Maps, conforme o escolhido em Ajustes']},
  {v:'1.8',d:'11/12/2026',m:['Avisos no celular, mesmo com o app fechado: atendimentos de hoje e amanhã, o que está a receber, garantias vencendo e orçamentos sem resposta (Ajustes › Avisos no celular)']},
