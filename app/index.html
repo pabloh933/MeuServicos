@@ -833,34 +833,40 @@ function editAppt(id){formAppt('',{},id)}
 function formAppt(clientId='',pre={},editId=''){
  const e=editId?byId(S.appts,editId):null;if(editId&&!e)return;
  const v=e||{clientId,date:day,time:'09:00',dur:60,mode:'onsite',warrantyDays:S.meta.warranty,...pre},durs=DURS.includes(v.dur||60)?DURS:[...DURS,v.dur].sort((a,b)=>a-b);
- openSheet({title:e?'Editar '+osNo(e):'Novo atendimento',sub:e?'':'OS '+String(S.meta.nextOs).padStart(4,'0'),body:
+ openSheet({wide:1,title:e?'Editar '+osNo(e):'Novo atendimento',sub:e?'':'OS '+String(S.meta.nextOs).padStart(4,'0'),body:
   clientField('aClient',v.clientId)+(e?'':newClientBox('aClient'))+sel('aEquip','Equipamento','',{box:'aEqBox'})+sel('aWar','Retorno em garantia?','',{box:'aWarBox'})+
   inp('aService','Serviço',v.service,{req:1,ph:'Ex.: Troca de SSD',a:'list="svL"'})+`<datalist id="svL">${[...new Set(S.appts.map(a=>a.service))].slice(-60).map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`+
   area('aProb','Problema relatado',v.problem,{ph:'Ex.: Desliga sozinho depois de 10 minutos'})+
   `<div class="fs"><h3>Quando e onde</h3><div class="g3">${inp('aDate','Data',v.date,{t:'date'})}${inp('aTime','Hora',v.time||'09:00',{t:'time'})}${sel('aDur','Duração',durs.map(d=>opt(d,durTxt(d),v.dur||60)).join(''))}</div>${seg('aMode','Local',MODES,v.mode||'onsite')}</div>
-  <div class="fs"><h3>Valor e garantia</h3><div class="g2">${money('aValue','Valor do serviço',v.value,{hint:pendOf(editId).length?'Há parcelas marcadas. Elas se ajustam ao novo valor.':''})}${whole('aWDays','Garantia',Number(v.warrantyDays)||0,{suf:'<span>dias</span>'})}</div></div>`+
+  <div class="fs"><h3>Itens e valor</h3><p class="small mute">Igual ao orçamento: o custo serve só para calcular seu lucro, o cliente não vê. Este atendimento também aparece em Orçamentos, em aberto.${pendOf(editId).length?' Há parcelas marcadas; elas se ajustam ao novo valor.':''}${v.warrantyOf?' Retorno em garantia: deixe os valores zerados.':''}</p><div id="aI"></div><div class="tot" id="aSum" aria-live="polite"></div><div class="g2">${whole('aWDays','Garantia',Number(v.warrantyDays)||0,{suf:'<span>dias</span>'})}</div></div>`+
   area('aNote','Observações',v.note)+
   (e?'':`<div class="fs"><h3>Gastos já feitos</h3>${(pre.items||[]).some(i=>i.c>0)?'<p class="small mute" style="margin-bottom:10px">O custo das peças do orçamento já vem aqui e será lançado ao agendar. Apague as linhas do que ainda não comprou.</p>':''}<div id="aExp"></div><p class="small mute" id="aExpNote" hidden>Em atendimentos repetidos, os gastos acima são lançados só no primeiro.</p></div><div class="fs"><h3>Repetição</h3>${seg('aRep','Repetir',{0:'Não',7:'Semanal',14:'Quinzenal',30:'Mensal'},'0')}<div id="aRepBox" hidden>${whole('aRepN','Quantas vezes a mais',4,{hint:'No máximo 52.'})}</div></div>`),
   foot:actions('saveAppt',e?'Salvar alterações':'Agendar')});
  const costRows=e?[]:(pre.items||[]).filter(i=>i.c>0).map(i=>({desc:i.d,value:i.c*i.q,cat:CATS[0]})),exps=e?()=>[]:rowEd('#aExp',[{k:'desc',l:'Descrição',p:'Ex.: SSD 480 GB'},{k:'value',l:'Valor (R$)',m:'money'},{k:'cat',l:'Categoria',o:CATS},{k:'pay',l:'Pago com',o:['Na conta','Dinheiro']}],costRows,'Adicionar gasto','ex ex4');
+ const seed=(v.items&&v.items.length?v.items:(Number(v.value)>0?[{d:v.service||'Serviço',q:1,v:Number(v.value)}]:[{q:1}])).map(i=>({...i,q:i.q||1})),
+ itemsNow=rowEd('#aI',[{k:'d',l:'Descrição',p:'Ex.: Troca de SSD'},{k:'q',l:'Qtd.',m:'int'},{k:'c',l:'Custo un.',m:'money'},{k:'v',l:'Venda un.',m:'money'}],seed,'Adicionar item','',()=>showSum()),
+ lines=()=>itemsNow().filter(i=>i.d||i.v||i.c).map(i=>({...i,q:i.q||1})),
+ showSum=()=>{const l=lines(),t=cents(l.reduce((n,i)=>n+i.q*(Number(i.v)||0),0)),c=cents(l.reduce((n,i)=>n+i.q*(Number(i.c)||0),0));$('#aSum').innerHTML=`<div class="b"><span>Total</span><span>${brl(t)}</span></div><div class="mute"><span>Custo</span><span>${brl(c)}</span></div><div class="${t<c?'red':'green'}"><span>Lucro previsto</span><span>${brl(t-c)}</span></div>`};
+ showSum();$('#aI').addEventListener('input',showSum);
  const warr=()=>{const cid=$('#aClient').value,l=activeWarr(cid,$('#aEquip').value,$('#aDate').value||day,editId),cur=$('#aWar').value||v.warrantyOf||'',old=byId(S.appts,v.warrantyOf);if(old&&old.clientId===cid&&!l.includes(old))l.push(old);$('#aWarBox').hidden=!l.length;$('#aWar').innerHTML=opt('','Não, é um serviço novo',cur)+l.map(a=>opt(a.id,`Sim, da ${osNo(a)}: ${a.service}${warrEnd(a)?' (até '+dbr(warrEnd(a))+')':''}`,cur)).join('')};
  const deps=()=>{const id=$('#aClient').value,eq=id?S.equips.filter(x=>x.clientId===id):[];$('#aEqBox').hidden=!eq.length;$('#aEquip').innerHTML=opt('','Nenhum',v.equipId)+eq.map(x=>opt(x.id,eqName(x),v.equipId)).join('');$('#aWar').innerHTML='';warr()};
- if(!e)wireNewClient('aClient');deps();$('#aClient').onchange=deps;$('#aEquip').onchange=warr;$('#aDate').onchange=warr;$('#aWar').onchange=()=>{if($('#aWar').value)$('#aValue').value='0,00'};
+ if(!e)wireNewClient('aClient');deps();$('#aClient').onchange=deps;$('#aEquip').onchange=warr;$('#aDate').onchange=warr;
  if(!e)$('#aRep').onchange=()=>{$('#aRepBox').hidden=$('#aRep').value==='0';$('#aExpNote').hidden=$('#aRep').value==='0'};
  $('#saveAppt').onclick=async()=>{
   if(!needClient('aClient'))return;
   const service=val('#aService');if(!service)return fail('#aService','Informe o serviço.');
   const ex=exps().filter(x=>x.desc||x.value);for(const x of ex){if(!x.desc)return fail(x._el.querySelector('[data-k=desc]'),'Descreva o gasto.');if(!(x.value>0))return fail(x._el.querySelector('[data-k=value]'),'Informe o valor.')}
+  const its=lines();const badI=its.find(i=>!i.d);if(badI)return fail(badI._el.querySelector('[data-k=d]'),'Descreva o item.');
   const date=$('#aDate').value||v.date,time=$('#aTime').value||'09:00',war=$('#aWar').value;
-  const data={clientId:$('#aClient').value,equipId:$('#aEquip').value,warrantyOf:war,service,problem:val('#aProb'),date,time,dur:Number($('#aDur').value),mode:$('#aMode').value,value:num('#aValue'),warrantyDays:int('#aWDays',0,3650),note:val('#aNote')};
+  const data={clientId:$('#aClient').value,equipId:$('#aEquip').value,warrantyOf:war,service,problem:val('#aProb'),date,time,dur:Number($('#aDur').value),mode:$('#aMode').value,value:0,warrantyDays:int('#aWDays',0,3650),note:val('#aNote')};data.value=cents(its.reduce((n,i)=>n+i.q*(Number(i.v)||0),0));{const b=e||pre,bs=b.items&&b.items.length?cents(b.items.reduce((n,i)=>n+(i.q||1)*(Number(i.v)||0),0)):null;if(bs!==null&&Math.abs(bs-data.value)<.005&&b.value!=null&&Number(b.value)>0)data.value=cents(Number(b.value))}const mk=z=>its.map(({d,q,c,v})=>({d,q,c:z?0:(c||0),v:v||0}));
   const rep=e||war?0:Number($('#aRep').value)||0,cnt=rep?int('#aRepN',1,52,1):0,dates=[date];
   for(let i=1;i<=cnt;i++)dates.push(rep===30?iso(addMonths(parse(date),i)):addDays(date,rep*i));
   if(!e||(isOpen(e)&&(e.date!==date||e.time!==time||(e.dur||60)!==data.dur))){
    const w=[];dates.forEach(d=>{const h=holiday(d);if(h)w.push(dbr(d)+': '+holLabel(h));conflicts(d,time,data.dur,editId).forEach(a=>w.push(dbr(d)+': choca com '+cname(a.clientId)+' às '+(a.time||'')))});
    if(w.length&&!await ask({title:'Confira a agenda',text:w.slice(0,8).join('\n')+(w.length>8?'\ne mais '+(w.length-8):''),ok:'Salvar assim mesmo',cancel:'Mudar horário'}))return;
   }
-  if(e){Object.assign(e,data);trimPend(editId);const f=e.finId&&byId(S.fin,e.finId);if(f){f.desc=cname(e.clientId)+' — '+service;f.value=e.value;f.date=date}}
-  else dates.forEach((d,i)=>{const id=uid();S.appts.push({id,os:S.meta.nextOs++,...data,date:d,status:STATUS[pre.status]&&!['done','cancel'].includes(pre.status)?pre.status:'pending',done:false,items:i?[]:(pre.items||[])});if(!i){ex.forEach(x=>S.fin.push({id:uid(),type:'out',desc:x.desc,value:x.value,date:today(),apptId:id,cat:x.cat,pay:x.pay==='Dinheiro'?'cash':'other',...((pre.items||[]).some(i=>i.c>0&&i.d===x.desc)?{item:x.desc}:{})}));const q=pre.quoteId&&byId(S.quotes,pre.quoteId);if(q){q.status='ok';q.apptId=id}}});
+  if(e){Object.assign(e,data,{items:mk(0)});trimPend(editId);const f=e.finId&&byId(S.fin,e.finId);if(f){f.desc=cname(e.clientId)+' — '+service;f.value=e.value;f.date=date}}
+  else dates.forEach((d,i)=>{const id=uid();S.appts.push({id,os:S.meta.nextOs++,...data,date:d,status:STATUS[pre.status]&&!['done','cancel'].includes(pre.status)?pre.status:'pending',done:false,items:mk(i)});if(!i){ex.forEach(x=>S.fin.push({id:uid(),type:'out',desc:x.desc,value:x.value,date:today(),apptId:id,cat:x.cat,pay:x.pay==='Dinheiro'?'cash':'other',...((pre.items||[]).some(i=>i.c>0&&i.d===x.desc)?{item:x.desc}:{})}));const q=pre.quoteId&&byId(S.quotes,pre.quoteId);if(q){q.status='ok';q.apptId=id}}});
   day=date;calMonth=date.slice(0,7);save();closeSheet();if(!e&&tab!=='os')go('agenda');else render();toast(e?'Alterações salvas.':dates.length>1?dates.length+' atendimentos agendados.':'Atendimento agendado.');
  };
 }
@@ -1314,6 +1320,7 @@ function applyTheme(){const t=S.meta.theme,dark=t==='dark'||(t!=='light'&&matchM
 function keepSettings(){Object.assign(S.meta,{nav:$('#sNav').value,biz:val('#sB'),pix:val('#sP'),doc:val('#sDoc'),addr:val('#sAddr'),tel:val('#sTel'),mail:val('#sMail'),theme:$('#sT').value,warranty:int('#sW',0,3650,90),quoteValid:int('#sQ',1,365,15),followUp:int('#sF',1,365,3)});save();applyTheme()}
 /* HISTÓRICO DE VERSÕES: para lançar uma nova, copie um bloco, cole NO TOPO e edite. O primeiro da lista é a versão atual. */
 const VERSOES=[
+ {v:'2.2',d:'19/12/2026',m:['Novo atendimento agora se preenche como um orçamento: lista de itens com quantidade, custo e venda, total e lucro previsto, e o atendimento já aparece em Orçamentos (em aberto)']},
  {v:'2.1',d:'19/12/2026',m:['Novo lançamento agora é igual ao do orçamento: lista de itens (descrição, quantidade e valor), então dá para lançar vários materiais de uma vez e ligar ao serviço']},
  {v:'2.0',d:'19/12/2026',m:['Financeiro: o quadro "Onde está o seu dinheiro" mostra só os saldos; transferências e acertos ficam recolhidos em uma lista à parte, sem repetir os lançamentos do mês']},
  {v:'1.9',d:'19/12/2026',m:['Botão Rota na Agenda: abre o endereço do cliente no Waze ou no Google Maps, conforme o escolhido em Ajustes']},
