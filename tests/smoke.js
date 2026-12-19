@@ -66,6 +66,16 @@ const ok = (c, msg) => { if (!c) { falhas++; console.error('FALHOU: ' + msg); } 
   const av = await pg.evaluate(() => { const l = Push.items(); return { tipos: [...new Set(l.map(x => x.k))].sort(), ag: l.filter(x => x.k === 'ag').length, tudoComData: l.every(x => /^\d{4}-\d\d-\d\d$/.test(x.d) && x.n) }; });
   ok(av.ag === 1 && av.tudoComData && av.tipos.includes('gv'), 'lista de avisos tem atendimento do dia e garantia, todos com data e nome (tipos: ' + av.tipos + ')');
 
+  // Botão Rota na Agenda: só em atendimento aberto, fora do remoto, e só se o cliente tem endereço ou coordenadas
+  const rt = await pg.evaluate(() => {
+    byId(S.clients, 'cT').coords = '-15.793889, -47.882778';
+    const a = byId(S.appts, 'aO'), tem = () => jobHTML(a).includes('>Rota</a>');
+    const r = { aberto: tem(), url: jobHTML(a).includes('waze.com/ul?ll=-15.793889,-47.882778') };
+    a.mode = 'remote'; r.remoto = tem(); a.mode = 'onsite';
+    byId(S.clients, 'cT').coords = ''; r.semEndereco = tem(); return r;
+  });
+  ok(rt.aberto && rt.url && !rt.remoto && !rt.semEndereco, 'botão Rota na agenda aparece só quando faz sentido');
+
   // Telas e janelas principais abrem sem erro
   for (const t of ['painel', 'agenda', 'os', 'clientes', 'orc', 'fin']) { await pg.evaluate(t => navTo(t), t); await pg.waitForTimeout(150); }
   for (const js of ["formSettings()", "pushHTML()", "openVersoes()", "warrList()", "formCashMove()", "openOS('aT')", "openOS('aO')", "formAppt()", "printQuote && 0"]) {
