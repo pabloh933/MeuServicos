@@ -1267,9 +1267,9 @@ async function sendOsPdf(id){
  const d=osDoc(a);d.sig=sigOf(a,'sigOut')&&await imgJpeg(sigOf(a,'sigOut').d);
  const blob=pdfQuote(d,await logoJpeg()),name=(osNo(a)+' - '+(d.cname||d.title)).replace(/[\\/:*?"<>|]/g,'')+'.pdf',file=new File([blob],name,{type:'application/pdf'});
  const nm=(client(a.clientId)||{}).name||'',msg=`Olá, ${nm}! Segue a ordem de serviço ${osNo(a)} de *${a.service}*, concluída em ${dbr(a.doneDate||a.date)}. Valor: ${brl(a.value)}.`;
- if(touchDev()&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name,text:msg});return}catch(e){if(e.name==='AbortError')return}}
+ if(!hasPhone(client(a.clientId))&&touchDev()&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name,text:msg});return}catch(e){if(e.name==='AbortError')return}}
  const url=URL.createObjectURL(blob),l=document.createElement('a');l.href=url;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
- if(hasPhone(client(a.clientId))){openWa(a.clientId,msg);toast('PDF baixado. Anexe o arquivo na conversa do WhatsApp.')}else toast('PDF baixado.');
+ if(hasPhone(client(a.clientId))){openWa(a.clientId,msg);toast('PDF salvo. Anexe na conversa do cliente.')}else toast('PDF baixado. O cliente não tem telefone cadastrado.');
 }
 async function sendQuotePdf(id){
  const q=byId(S.quotes,id);if(!q)return;
@@ -1329,7 +1329,7 @@ function applyTheme(){const t=S.meta.theme,dark=t==='dark'||(t!=='light'&&matchM
 function keepSettings(){Object.assign(S.meta,{nav:$('#sNav').value,biz:val('#sB'),pix:val('#sP'),doc:val('#sDoc'),addr:val('#sAddr'),tel:val('#sTel'),mail:val('#sMail'),theme:$('#sT').value,warranty:int('#sW',0,3650,90),quoteValid:int('#sQ',1,365,15),followUp:int('#sF',1,365,3)});save();applyTheme()}
 /* HISTÓRICO DE VERSÕES: para lançar uma nova, copie um bloco, cole NO TOPO e edite. O primeiro da lista é a versão atual. */
 const VERSOES=[
- {v:'2.6',d:'19/12/2026',m:['Agenda: tirado o botão Gasto (continua dentro da OS)','OS concluída: botão Enviar PDF na Agenda e dentro da OS; manda o PDF com a mensagem pronta (número da OS, serviço, data e valor), como no orçamento']},
+ {v:'2.6',d:'19/12/2026',m:['Agenda: tirado o botão Gasto (continua dentro da OS)','OS concluída: botão Enviar PDF na Agenda e dentro da OS; abre direto a conversa do WhatsApp do cliente com a mensagem pronta (número da OS, serviço, data e valor) e salva o PDF para anexar; sem telefone cadastrado, abre o compartilhamento']},
  {v:'2.5',d:'19/12/2026',m:['Celular, tela inicial: o Saldo geral ocupa a largura toda e os demais blocos ficam alinhados dois a dois']},
  {v:'2.4',d:'19/12/2026',m:['iPhone 15: a janela de lançamento e de atendimento não balança mais para os lados (travada na horizontal)']},
  {v:'2.3',d:'19/12/2026',m:['Celular: nos formulários de atendimento, lançamento e orçamento, a quantidade dos itens mostra 1 como sugestão quando está vazia']},
