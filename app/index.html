@@ -844,7 +844,7 @@ function formAppt(clientId='',pre={},editId=''){
   foot:actions('saveAppt',e?'Salvar alterações':'Agendar')});
  const costRows=e?[]:(pre.items||[]).filter(i=>i.c>0).map(i=>({desc:i.d,value:i.c*i.q,cat:CATS[0]})),exps=e?()=>[]:rowEd('#aExp',[{k:'desc',l:'Descrição',p:'Ex.: SSD 480 GB'},{k:'value',l:'Valor (R$)',m:'money'},{k:'cat',l:'Categoria',o:CATS},{k:'pay',l:'Pago com',o:['Na conta','Dinheiro']}],costRows,'Adicionar gasto','ex ex4');
  const seed=(v.items&&v.items.length?v.items:(Number(v.value)>0?[{d:v.service||'Serviço',q:1,v:Number(v.value)}]:[{q:1}])).map(i=>({...i,q:i.q||1})),
- itemsNow=rowEd('#aI',[{k:'d',l:'Descrição',p:'Ex.: Troca de SSD'},{k:'q',l:'Qtd.',m:'int'},{k:'c',l:'Custo un.',m:'money'},{k:'v',l:'Venda un.',m:'money'}],seed,'Adicionar item','',()=>showSum()),
+ itemsNow=rowEd('#aI',[{k:'d',l:'Descrição',p:'Ex.: Troca de SSD'},{k:'q',l:'Qtd.',m:'int',p:'1'},{k:'c',l:'Custo un.',m:'money'},{k:'v',l:'Venda un.',m:'money'}],seed,'Adicionar item','',()=>showSum()),
  lines=()=>itemsNow().filter(i=>i.d||i.v||i.c).map(i=>({...i,q:i.q||1})),
  showSum=()=>{const l=lines(),t=cents(l.reduce((n,i)=>n+i.q*(Number(i.v)||0),0)),c=cents(l.reduce((n,i)=>n+i.q*(Number(i.c)||0),0));$('#aSum').innerHTML=`<div class="b"><span>Total</span><span>${brl(t)}</span></div><div class="mute"><span>Custo</span><span>${brl(c)}</span></div><div class="${t<c?'red':'green'}"><span>Lucro previsto</span><span>${brl(t-c)}</span></div>`};
  showSum();$('#aI').addEventListener('input',showSum);
@@ -907,7 +907,7 @@ function openOS(id){
  const cur=$('.flow [aria-checked=true]');if(cur)cur.parentNode.scrollLeft=cur.offsetLeft-cur.parentNode.offsetLeft-60;
  $('#os_wipe').onchange=()=>setOS(id,'wipe',$('#os_wipe').value);
  if($('#os_warr'))$('#os_warr').onchange=()=>setOS(id,'hideWarr',$('#os_warr').value==='1');
- const rd=rowEd('#osItems',[{k:'d',l:'Descrição',p:'Ex.: Instalação de rede'},{k:'q',l:'Qtd.',m:'int'},{k:'c',l:'Custo un.',m:'money'},{k:'v',l:'Venda un.',m:'money'}],(a.items||[]).map(i=>({...i})),'Adicionar serviço','',()=>osItems(id,rd));
+ const rd=rowEd('#osItems',[{k:'d',l:'Descrição',p:'Ex.: Instalação de rede'},{k:'q',l:'Qtd.',m:'int',p:'1'},{k:'c',l:'Custo un.',m:'money'},{k:'v',l:'Venda un.',m:'money'}],(a.items||[]).map(i=>({...i})),'Adicionar serviço','',()=>osItems(id,rd));
 }
 function signOS(id,k){
  const a=byId(S.appts,id),isIn=k==='sigIn';
@@ -1022,7 +1022,7 @@ async function delFin(id,osId){const g=byId(S.fin,id);if(!g||!await askDel('Excl
 function formFin(){
  const links=[...S.appts].filter(a=>status(a)!=='cancel').sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,60);
  openSheet({wide:1,title:'Novo lançamento',sub:'Entrada ou gasto, com quantos itens precisar',body:`<div class="two">${seg('fType','Tipo',{in:'Entrada',out:'Gasto'},'out')}${seg('fPay','Forma de pagamento',{cash:'Dinheiro',other:'Na conta (Pix, cartão)'},'other')}</div><div class="two">${inp('fDate','Data',today(),{t:'date'})}<div id="linkBox">${sel('fCat','Categoria',CATS.map(c=>opt(c,c)).join(''))}</div></div><div id="fLinkBox">${sel('fLink','Serviço ligado a este gasto',opt('','Nenhum, é um gasto geral')+links.map(a=>opt(a.id,osNo(a)+' · '+apptLabel(a.id))).join(''))}</div><div class="fs"><h3 id="fItT">Materiais e gastos</h3><p class="small mute">Cada item vira um lançamento no Financeiro.</p><div id="fI"></div></div><div class="tot" id="fSum" aria-live="polite"></div>`,foot:actions('saveFin','Lançar')});
- const read=rowEd('#fI',[{k:'d',l:'Descrição',p:'Ex.: Cabo de rede'},{k:'q',l:'Qtd.',m:'int'},{k:'v',l:'Valor un.',m:'money'}],[{q:1}],'Adicionar item','',()=>show());
+ const read=rowEd('#fI',[{k:'d',l:'Descrição',p:'Ex.: Cabo de rede'},{k:'q',l:'Qtd.',m:'int',p:'1'},{k:'v',l:'Valor un.',m:'money'}],[{q:1}],'Adicionar item','',()=>show());
  const lines=()=>read().filter(i=>i.d||i.v);
  const show=()=>{const l=lines(),t=cents(l.reduce((n,i)=>n+(i.q||1)*(Number(i.v)||0),0));$('#fSum').innerHTML=`<div class="b"><span>Total (${plural(l.length,'item','itens')})</span><span>${brl(t)}</span></div>`};
  $('#fType').onchange=()=>{const o=$('#fType').value==='out';$('#linkBox').hidden=!o;$('#fLinkBox').hidden=!o;$('#fItT').textContent=o?'Materiais e gastos':'Valores recebidos'};
@@ -1299,7 +1299,7 @@ function formQuote(id='',pre={}){
  openSheet({wide:1,title:q?'Editar orçamento':'Novo orçamento',body:(ap?`<p class="small" style="margin-bottom:12px;padding:10px 14px;border-radius:12px;background:var(--blue-bg,rgba(47,125,209,.12))">Este orçamento já foi aprovado. Ao salvar, a ${esc(osNo(ap))} e os gastos das peças serão recalculados.</p>`:'')+`<div class="two">${clientField('qC',v.clientId)}${inp('qT','Título do serviço',v.title,{req:1,ph:'Ex.: Troca de HD por SSD'})}</div><div class="fs"><h3>Itens</h3><p class="small mute">O custo serve só para calcular seu lucro. O cliente não vê.</p><div id="qI"></div></div><div class="two"><div><div class="g2">${inp('qD','Desconto',v.disc?fmtNum(v.disc):'',{mask:'money',mono:1,ph:'0,00',a:'inputmode="decimal"'})}${seg('qDT','Tipo',{'R$':'R$','%':'%'},v.discType||'R$')}</div>${inp('qV','Válido até',v.valid,{t:'date'})}</div><div class="tot" id="qSum" aria-live="polite" style="align-self:start"></div></div>${area('qN','Observações',v.note,{ph:'Ex.: garantia, forma de pagamento, prazo de entrega. Aparece no orçamento impresso.'})}`,foot:actions('saveQ',q?'Salvar':'Criar orçamento')});
  const now=()=>({items:read().map(i=>({...i,q:i.q||1})),disc:num('#qD'),discType:$('#qDT').value});
  const show=()=>{const x=now();$('#qSum').innerHTML=`<div><span>Itens</span><span>${brl(qSub(x))}</span></div><div><span>Desconto</span><span>− ${brl(qDisc(x))}</span></div><div class="b"><span>Total</span><span>${brl(qTotal(x))}</span></div><div class="mute"><span>Custo</span><span>${brl(qCost(x))}</span></div><div class="${qTotal(x)<qCost(x)?'red':'green'}"><span>Lucro previsto</span><span>${brl(qTotal(x)-qCost(x))}</span></div>`};
- const read=rowEd('#qI',[{k:'d',l:'Descrição',p:'Ex.: SSD 480 GB'},{k:'q',l:'Qtd.',m:'int'},{k:'c',l:'Custo un.',m:'money'},{k:'v',l:'Venda un.',m:'money'}],v.items,'Adicionar item','',()=>show());
+ const read=rowEd('#qI',[{k:'d',l:'Descrição',p:'Ex.: SSD 480 GB'},{k:'q',l:'Qtd.',m:'int',p:'1'},{k:'c',l:'Custo un.',m:'money'},{k:'v',l:'Venda un.',m:'money'}],v.items,'Adicionar item','',()=>show());
  $('#qD').oninput=show;$('#qDT').onchange=show;show();
  $('#saveQ').onclick=async()=>{
   if(!needClient('qC'))return;const title=val('#qT');if(!title)return fail('#qT','Informe o título.');
@@ -1320,6 +1320,7 @@ function applyTheme(){const t=S.meta.theme,dark=t==='dark'||(t!=='light'&&matchM
 function keepSettings(){Object.assign(S.meta,{nav:$('#sNav').value,biz:val('#sB'),pix:val('#sP'),doc:val('#sDoc'),addr:val('#sAddr'),tel:val('#sTel'),mail:val('#sMail'),theme:$('#sT').value,warranty:int('#sW',0,3650,90),quoteValid:int('#sQ',1,365,15),followUp:int('#sF',1,365,3)});save();applyTheme()}
 /* HISTÓRICO DE VERSÕES: para lançar uma nova, copie um bloco, cole NO TOPO e edite. O primeiro da lista é a versão atual. */
 const VERSOES=[
+ {v:'2.3',d:'19/12/2026',m:['Celular: nos formulários de atendimento, lançamento e orçamento, a quantidade dos itens mostra 1 como sugestão quando está vazia']},
  {v:'2.2',d:'19/12/2026',m:['Novo atendimento agora se preenche como um orçamento: lista de itens com quantidade, custo e venda, total e lucro previsto, e o atendimento já aparece em Orçamentos (em aberto)']},
  {v:'2.1',d:'19/12/2026',m:['Novo lançamento agora é igual ao do orçamento: lista de itens (descrição, quantidade e valor), então dá para lançar vários materiais de uma vez e ligar ao serviço']},
  {v:'2.0',d:'19/12/2026',m:['Financeiro: o quadro "Onde está o seu dinheiro" mostra só os saldos; transferências e acertos ficam recolhidos em uma lista à parte, sem repetir os lançamentos do mês']},
