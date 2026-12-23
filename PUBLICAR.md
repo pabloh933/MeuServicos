@@ -49,17 +49,7 @@ Se o Git pedir seu nome, rode `git config user.name "Seu nome"` e `git config us
 
 O GitHub pode avisar que achou uma chave do Google. É o `apiKey`, que pode ser público. Para limitar o uso dele, abra <https://console.cloud.google.com/apis/credentials>, escolha a chave e, em **Sites**, permita só `https://USUARIO.github.io/*`.
 
-## 5. Levar os dados atuais
-
-1. Abra o app antigo (`meu-servico-atualizado.html`), no navegador onde estão os dados.
-2. Em **Ajustes**, toque em **Exportar backup**.
-3. Abra o endereço novo **no computador** e entre na conta, pelo botão da nuvem.
-4. Em **Ajustes**, toque em **Importar backup** e escolha o arquivo.
-5. Espere aparecer **Sincronizado**. Só depois entre na conta pelo celular.
-
-A partir daí, use só o app novo. O antigo não sincroniza.
-
-## 6. Instalar
+## 5. Instalar
 
 - **Android (Chrome):** menu > **Instalar app** ou **Adicionar à tela inicial**.
 - **iPhone (Safari):** **Compartilhar > Adicionar à Tela de Início**. Abra pelo ícone e só então entre na conta, porque o ícone não usa os dados do Safari.

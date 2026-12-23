@@ -1,0 +1,56 @@
+# Vigia de segurança: roda toda segunda e quando algo sensível muda. Se algo falhar, o GitHub manda e-mail ao dono.
+# Não usa nenhum segredo e não grava nada no banco.
+name: Segurança
+on:
+  schedule:
+    - cron: '17 11 * * 1'
+  push:
+    branches: [main]
+    paths: ['firestore.rules', 'avisos/**', 'tests/**', '.github/workflows/seguranca.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  codigo:
+    name: Dependências, segredos e lógica
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Segredos no código e em todo o histórico
+        run: node tests/segredos.mjs
+      - name: Servidor de avisos
+        if: always()
+        run: node avisos/montar.teste.mjs
+      - name: Dependências com falha conhecida
+        if: always()
+        run: npm audit --omit=dev --audit-level=moderate --prefix avisos
+  regras:
+    name: Regras do banco (simulador)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Atacar as regras num banco de mentira
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-regras "node tests/regras.mjs"
+  site:
+    name: Site e banco no ar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Tentar entrar sem login
+        run: node tests/sondas.mjs

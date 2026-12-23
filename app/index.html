@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!-- Segurança: o app só carrega arquivos próprios e só conversa com o Firebase e o ViaCEP. Endereço novo precisa entrar aqui. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://viacep.com.br; worker-src 'self'; manifest-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0D1422">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,6 +13,11 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2314181D' d='M9 0h14a9 9 0 0 1 9 9v14a9 9 0 0 1-9 9H9a9 9 0 0 1-9-9V9a9 9 0 0 1 9-9z'/%3E%3Cpath fill='%23F28C28' d='M5 8h4v16h-4z'/%3E%3Cpath fill='%232E9E5B' d='M11 8h4v16h-4z'/%3E%3Cpath fill='%232F7DD1' d='M17 8h4v16h-4z'/%3E%3Cpath fill='%238A5A34' d='M23 8h4v16h-4z'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<script>
+// Não abre dentro de outro site (clickjacking) nem sem HTTPS (fora do computador de quem desenvolve).
+if(window.top!==window.self){document.documentElement.style.display='none';throw Error('O app não abre dentro de outra página.')}
+if(location.protocol==='http:'&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))location.replace('https:'+location.href.slice(5));
+</script>
 <style>
 @font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(fonts/geist.woff2) format('woff2')}@font-face{font-family:'Geist Mono';font-weight:100 900;font-display:swap;src:url(fonts/geist-mono.woff2) format('woff2')}
 /* ===== Tokens. As cores de estado vêm dos pares do cabo de rede (T568B) ===== */
@@ -258,7 +266,7 @@ const UFS='AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR 
 const status=a=>a.status||(a.done?'done':'pending');
 const isOpen=a=>!['done','cancel'].includes(status(a));
 const durTxt=m=>m<60?m+' min':Math.floor(m/60)+'h'+(m%60?pad(m%60):'');
-const osNum=a=>String(a.os||0).padStart(4,'0');
+const osNum=a=>String(Math.trunc(Number(a.os))||0).padStart(4,'0');
 const osNo=a=>'OS '+osNum(a);
 const eqName=e=>[e.type,e.model].filter(Boolean).join(' ');
 const clientAppts=id=>S.appts.filter(a=>a.clientId===id);
@@ -617,7 +625,7 @@ function vQuotes(){
  const F={open:['Em aberto',q=>q.status==='open'],ok:['Aprovados',q=>q.status==='ok'],no:['Recusados',q=>q.status==='no'],done:['Concluídos',q=>{const a=byId(S.appts,q.apptId);return !!a&&status(a)==='done'}],all:['Todos',()=>true]},l=S.quotes.filter(F[qFilter][1]).sort((a,b)=>b.date.localeCompare(a.date)),quiet=quietQuotes(),op=S.quotes.filter(F.open[1]);
  return page('Orçamentos',op.length?brl(op.reduce((n,q)=>n+qTotal(q),0))+' em aberto':'Nada em aberto',newBtn('Novo orçamento'))+filters(Object.entries(F).map(([k,[t,f]])=>[k,t,S.quotes.filter(f).length]),qFilter,'setQF')+(l.map(q=>{
   const c=client(q.clientId),st=q.status,cost=qCost(q),disc=qDisc(q);
-  return `<section class="panel"><header><div class="grow"><h3>${esc(q.title)}</h3><span class="small mute">${esc(cname(q.clientId))} · ${dbr(q.date)}${q.valid?' · válido até '+dbr(q.valid):''}</span></div>${st==='ok'?(byId(S.appts,q.apptId)&&status(byId(S.appts,q.apptId))==='done'?chip('Concluído','green'):chip('Aprovado','green')):st==='no'?chip('Recusado'):q.auto?chip('OS em aberto','orange'):qExp(q)?chip('Vencido','red'):chip('Em aberto','blue')}</header><div class="tw"><table><tbody>${q.items.map(i=>`<tr><td>${esc(i.d)}</td><td class="num mute hide-m">${i.q} × ${brl(i.v)}</td><td class="num">${brl(i.v*i.q)}</td></tr>`).join('')}${disc?`<tr><td class="mute">Desconto</td><td class="hide-m"></td><td class="num">− ${brl(disc)}</td></tr>`:''}</tbody></table></div><div class="pad row sp wrap" style="border-top:1px solid var(--line)"><div><b class="n" style="font-size:18px">${brl(qTotal(q))}</b>${cost?`<div class="small mute">Lucro previsto <b class="n ${qTotal(q)<cost?'red':'green'}">${brl(qTotal(q)-cost)}</b> (só você vê)</div>`:''}${quiet.includes(q)?`<div class="small orange">Sem resposta há ${plural(daysBetween(q.sent||q.date,today()),'dia','dias')}</div>`:''}</div><div class="row wrap">${st==='open'&&c.id&&!q.auto?sbtn('Aprovar e agendar',`approveQuote('${q.id}')`,'check','pri'):''}${sbtn('Imprimir',`printQuote('${q.id}')`,'print')}${sbtn('Enviar PDF',`sendQuotePdf('${q.id}')`,'msg')}${hasPhone(c)&&st!=='no'&&!q.auto?quiet.includes(q)?sbtn('Lembrar',`sendQuote('${q.id}',true)`,'msg'):sbtn('Enviar',`sendQuote('${q.id}')`,'msg'):''}${(st==='ok'||q.auto)&&byId(S.appts,q.apptId)?sbtn('Ver atendimento',`goAppt('${q.apptId}')`,'cal'):''}${menu('Mais opções',[hasPhone(c)&&!q.auto&&['Enviar por WhatsApp',`sendQuote('${q.id}')`,'msg'],c.id&&!q.auto&&['Editar',`formQuote('${q.id}')`,'edit'],st==='open'&&!q.auto&&['Marcar como recusado',`setQ('${q.id}','no')`,'ban'],st==='no'&&['Reabrir',`setQ('${q.id}','open')`,'undo'],!(q.auto&&q.apptId)&&['Excluir',`delQuote('${q.id}')`,'trash','bad']])}</div></div></section>`}).join('')||`<section class="panel">${empty('Nenhum orçamento nesta lista.',btn('Criar orçamento','formQuote()',{i:'plus'}))}</section>`);
+  return `<section class="panel"><header><div class="grow"><h3>${esc(q.title)}</h3><span class="small mute">${esc(cname(q.clientId))} · ${dbr(q.date)}${q.valid?' · válido até '+dbr(q.valid):''}</span></div>${st==='ok'?(byId(S.appts,q.apptId)&&status(byId(S.appts,q.apptId))==='done'?chip('Concluído','green'):chip('Aprovado','green')):st==='no'?chip('Recusado'):q.auto?chip('OS em aberto','orange'):qExp(q)?chip('Vencido','red'):chip('Em aberto','blue')}</header><div class="tw"><table><tbody>${q.items.map(i=>`<tr><td>${esc(i.d)}</td><td class="num mute hide-m">${Number(i.q)||1} × ${brl(i.v)}</td><td class="num">${brl(i.v*i.q)}</td></tr>`).join('')}${disc?`<tr><td class="mute">Desconto</td><td class="hide-m"></td><td class="num">− ${brl(disc)}</td></tr>`:''}</tbody></table></div><div class="pad row sp wrap" style="border-top:1px solid var(--line)"><div><b class="n" style="font-size:18px">${brl(qTotal(q))}</b>${cost?`<div class="small mute">Lucro previsto <b class="n ${qTotal(q)<cost?'red':'green'}">${brl(qTotal(q)-cost)}</b> (só você vê)</div>`:''}${quiet.includes(q)?`<div class="small orange">Sem resposta há ${plural(daysBetween(q.sent||q.date,today()),'dia','dias')}</div>`:''}</div><div class="row wrap">${st==='open'&&c.id&&!q.auto?sbtn('Aprovar e agendar',`approveQuote('${q.id}')`,'check','pri'):''}${sbtn('Imprimir',`printQuote('${q.id}')`,'print')}${sbtn('Enviar PDF',`sendQuotePdf('${q.id}')`,'msg')}${hasPhone(c)&&st!=='no'&&!q.auto?quiet.includes(q)?sbtn('Lembrar',`sendQuote('${q.id}',true)`,'msg'):sbtn('Enviar',`sendQuote('${q.id}')`,'msg'):''}${(st==='ok'||q.auto)&&byId(S.appts,q.apptId)?sbtn('Ver atendimento',`goAppt('${q.apptId}')`,'cal'):''}${menu('Mais opções',[hasPhone(c)&&!q.auto&&['Enviar por WhatsApp',`sendQuote('${q.id}')`,'msg'],c.id&&!q.auto&&['Editar',`formQuote('${q.id}')`,'edit'],st==='open'&&!q.auto&&['Marcar como recusado',`setQ('${q.id}','no')`,'ban'],st==='no'&&['Reabrir',`setQ('${q.id}','open')`,'undo'],!(q.auto&&q.apptId)&&['Excluir',`delQuote('${q.id}')`,'trash','bad']])}</div></div></section>`}).join('')||`<section class="panel">${empty('Nenhum orçamento nesta lista.',btn('Criar orçamento','formQuote()',{i:'plus'}))}</section>`);
 }
 
 /* ========== Financeiro ========== */
@@ -839,7 +847,7 @@ function editAppt(id){formAppt('',{},id)}
 function formAppt(clientId='',pre={},editId=''){
  const e=editId?byId(S.appts,editId):null;if(editId&&!e)return;
  const v=e||{clientId,date:day,time:'09:00',dur:60,mode:'onsite',warrantyDays:S.meta.warranty,...pre},durs=DURS.includes(v.dur||60)?DURS:[...DURS,v.dur].sort((a,b)=>a-b);
- openSheet({wide:1,title:e?'Editar '+osNo(e):'Novo atendimento',sub:e?'':'OS '+String(S.meta.nextOs).padStart(4,'0'),body:
+ openSheet({wide:1,title:e?'Editar '+osNo(e):'Novo atendimento',sub:e?'':'OS '+osNum({os:S.meta.nextOs}),body:
   clientField('aClient',v.clientId)+(e?'':newClientBox('aClient'))+sel('aEquip','Equipamento','',{box:'aEqBox'})+sel('aWar','Retorno em garantia?','',{box:'aWarBox'})+
   inp('aService','Serviço',v.service,{req:1,ph:'Ex.: Troca de SSD',a:'list="svL"'})+`<datalist id="svL">${[...new Set(S.appts.map(a=>a.service))].slice(-60).map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`+
   area('aProb','Problema relatado',v.problem,{ph:'Ex.: Desliga sozinho depois de 10 minutos'})+
@@ -941,7 +949,7 @@ function printOS(id){
  let items=(a.items||[]).filter(i=>i&&i.d).map(i=>({d:i.d,q:Number(i.q)||1,v:Number(i.v)||0}));
  if(!items.length)items=[{d:a.service||'Serviço',q:1,v:Number(a.value)||0}];
  const sub=cents(items.reduce((n,i)=>n+i.v*i.q,0)),tot=cents(Number(a.value)||0),diff=cents(sub-tot);
- const rows=items.map((i,k)=>`<tr><td class="n">${k+1}</td><td>${esc(i.d)}</td><td class="r">${i.q}</td><td class="r">${brl(i.v)}</td><td class="r"><b>${brl(i.v*i.q)}</b></td></tr>`).join('');
+ const rows=items.map((i,k)=>`<tr><td class="n">${k+1}</td><td>${esc(i.d)}</td><td class="r">${Number(i.q)||1}</td><td class="r">${brl(i.v)}</td><td class="r"><b>${brl(i.v*i.q)}</b></td></tr>`).join('');
  const obs=[eq?'Equipamento: '+eqName(eq)+(eq.serial?' · Nº de série: '+eq.serial:''):'',a.solution&&'Solução: '+a.solution,a.note&&items.length&&a.note!==items.map(i=>i.d).join('; ')?a.note:'',Number(a.warrantyDays)>0&&!a.hideWarr?'Garantia: '+a.warrantyDays+' dias'+(w?', até '+dbr(w):' a partir da conclusão'):''].filter(Boolean).join('\n');
  const dn=a.doneDate&&a.done?dbr(a.doneDate):'';
  printDoc(osNo(a),`${docHead(d,'ORDEM DE SERVIÇO',['Nº <b>'+osNum(a)+'</b>','Data <b>'+dbr(a.date)+'</b>',dn&&'Concluída em <b>'+dn+'</b>'])}
@@ -980,8 +988,10 @@ function photos(id){
  openSheet({live:1,title:'Fotos',sub:osNo(a)+' — '+esc(apptLabel(id)),body:t('a','Antes')+t('d','Depois'),foot:btn('Voltar para a OS',`openOS('${id}')`)});
 }
 function viewPh(pid){const p=byId(PH,pid),d=$('#view');d.className='';d.innerHTML=`<img alt="Foto do serviço" src="${esc(p.d)}">${ibtn('Fechar foto',"$('#view').close()",'x','')}`;d.showModal()}
+// Só imagem comum e até 25 MB. A foto é redesenhada em JPEG antes de guardar, o que também apaga localização e outros dados escondidos.
+const imgOk=(f,mb)=>{if(f.type&&!/^image\/(jpeg|png|webp|heic|heif|gif|avif)$/i.test(f.type)){toast('Esse arquivo não é uma foto aceita (use JPG, PNG, WEBP ou HEIC).',true);return false}if(f.size>mb*1048576){toast('A imagem passa de '+mb+' MB. Use uma menor.',true);return false}return true};
 async function addPh(inp,id,k){
- for(const f of [...inp.files])await new Promise(done=>{const r=new FileReader();r.onerror=done;r.onload=()=>{const im=new Image();im.onerror=()=>{toast('Não foi possível ler a foto.',true);done()};im.onload=()=>{const sc=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);PH.push({id:uid(),a:id,k,d:c.toDataURL('image/jpeg',.6)});if(!savePh())PH.pop();done()};im.src=r.result};r.readAsDataURL(f)});
+ for(const f of [...inp.files].filter(f=>imgOk(f,25)))await new Promise(done=>{const r=new FileReader();r.onerror=done;r.onload=()=>{const im=new Image();im.onerror=()=>{toast('Não foi possível ler a foto.',true);done()};im.onload=()=>{const sc=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);PH.push({id:uid(),a:id,k,d:c.toDataURL('image/jpeg',.6)});if(!savePh())PH.pop();done()};im.src=r.result};r.readAsDataURL(f)});
  photos(id);
 }
 async function delPh(pid,id){if(await askDel('Excluir esta foto?','Esta ação não pode ser desfeita.')){PH=PH.filter(p=>p.id!==pid);savePh();photos(id)}}
@@ -1114,9 +1124,14 @@ async function pushOn(){
  }catch(e){localStorage.removeItem('ms_push');toast('Não foi possível ativar os avisos: '+(e.message||e.name),true)}
  keepSettings();formSettings();
 }
+// Desliga os avisos deste aparelho. Também roda ao sair da conta, para o aparelho não continuar recebendo nomes de clientes.
+async function pushStop(){
+ if(!Push.on())return;localStorage.removeItem('ms_push');Push.last='';clearTimeout(pushT);
+ try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}catch(e){}
+ try{await Cloud.pushDoc(Push.dev(),null)}catch(e){}
+}
 async function pushOff(){
- try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();await Cloud.pushDoc(Push.dev(),null).catch(()=>{})}catch(e){}
- localStorage.removeItem('ms_push');Push.last='';toast('Avisos desativados neste aparelho.');keepSettings();formSettings();
+ await pushStop();toast('Avisos desativados neste aparelho.');keepSettings();formSettings();
 }
 function pushHour(v){localStorage.setItem('ms_push_h',v);Push.sync(true).then(()=>toast('Horário salvo.')).catch(()=>toast('Não foi possível salvar o horário agora.',true))}
 async function pushTest(){
@@ -1130,10 +1145,10 @@ function sendQuote(id,remind){const q=byId(S.quotes,id);q.sent=today();save();re
 // Logo e impressão do orçamento.
 const logoOk=()=>/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(S.meta.logo||'');
 function setLogo(input){
- const f=input.files[0];input.value='';if(!f)return;
+ const f=input.files[0];input.value='';if(!f||!imgOk(f,10))return;
  const img=new Image(),u=URL.createObjectURL(f);
  img.onload=()=>{URL.revokeObjectURL(u);const k=Math.min(1,400/Math.max(img.width,img.height,1)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(img.width*k));cv.height=Math.max(1,Math.round(img.height*k));cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-  const url=cv.toDataURL(f.type==='image/png'||f.type==='image/svg+xml'?'image/png':'image/jpeg',.9);
+  const url=cv.toDataURL(f.type==='image/png'?'image/png':'image/jpeg',.9);
   if(url.length>200000)return toast('Imagem muito pesada. Use uma menor.',true);
   S.meta.logo=url;save();const pv=$('#logoPrev');if(pv){pv.src=url;pv.hidden=false}toast('Logo salvo.')};
  img.onerror=()=>{URL.revokeObjectURL(u);toast('Não consegui ler essa imagem.',true)};img.src=u;
@@ -1171,7 +1186,7 @@ function printQuote(id){
  const q=byId(S.quotes,id);if(!q)return;
  if(touchDev())return pdfQuoteShare(id);
  const d=quoteDoc(q),logo=logoOk()?S.meta.logo:'';
- const rows=d.items.map((i,k)=>`<tr><td class="n">${k+1}</td><td>${esc(i.d)}</td><td class="r">${i.q}</td><td class="r">${brl(i.v)}</td><td class="r"><b>${brl(i.v*i.q)}</b></td></tr>`).join('');
+ const rows=d.items.map((i,k)=>`<tr><td class="n">${k+1}</td><td>${esc(i.d)}</td><td class="r">${Number(i.q)||1}</td><td class="r">${brl(i.v)}</td><td class="r"><b>${brl(i.v*i.q)}</b></td></tr>`).join('');
  printDoc('Orçamento - '+esc(d.cname||d.title),`${docHead(d,'ORÇAMENTO',['Emitido em <b>'+d.date+'</b>',d.valid&&'Válido até <b>'+d.valid+'</b>'])}
  <div class="sv"><small>SERVIÇO</small><h2>${esc(d.title)}</h2></div>
  <div class="cl"><small>CLIENTE</small><b>${esc(d.cname)}</b>${d.clines.map(x=>`<span>${esc(x)}</span>`).join('')}</div>
@@ -1339,6 +1354,7 @@ function applyTheme(){const t=S.meta.theme,dark=t==='dark'||(t!=='light'&&matchM
 function keepSettings(){Object.assign(S.meta,{nav:$('#sNav').value,biz:val('#sB'),pix:val('#sP'),doc:val('#sDoc'),addr:val('#sAddr'),tel:val('#sTel'),mail:val('#sMail'),theme:$('#sT').value,warranty:int('#sW',0,3650,90),quoteValid:int('#sQ',1,365,15),followUp:int('#sF',1,365,3)});save();applyTheme()}
 /* HISTÓRICO DE VERSÕES: para lançar uma nova, copie um bloco, cole NO TOPO e edite. O primeiro da lista é a versão atual. */
 const VERSOES=[
+ {v:'3.0',d:'23/12/2026',m:['Segurança: o app só conversa com os servidores dele e não abre dentro de outros sites','Segurança: ao sair da conta, os avisos deste aparelho são desligados; "Sair e apagar" não deixa mais nenhum resto de dados','Fotos e logo: só aceita imagens, com limite de tamanho','Servidor de avisos reforçado para uma conta nunca receber dados de outra']},
  {v:'2.9',d:'22/12/2026',m:['Tabelas (Clientes e outras): as linhas que dividem os nomes ficam finas e suaves, iguais em qualquer tela e zoom, sem aparecer mais fortes']},
  {v:'2.8',d:'19/12/2026',m:['Tela inicial: o cartão da próxima visita agora mostra todos os atendimentos do dia; arraste para o lado para ver cada um, já abre no que está na hora de atender','Novo botão Estou a caminho em todas as visitas: manda no WhatsApp do cliente a mensagem avisando que você está indo (sem telefone cadastrado, abre o WhatsApp para você escolher o contato)']},
  {v:'2.7',d:'19/12/2026',m:['Dentro da OS (também as agendadas), botões Enviar PDF e WhatsApp do cliente; a mensagem diz se a OS está agendada ou concluída']},
@@ -1405,6 +1421,7 @@ async function backup(){const day=today();const name='meu-servico-backup-'+today
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);S.meta.lastBackup=day;save();render();toast('Backup exportado.')}
 async function restoreBackup(input){
  const file=input.files[0];if(!file)return;let d;
+ if(file.size>300*1048576){input.value='';toast('Arquivo grande demais para ser um backup deste app.',true);return}
  try{d=JSON.parse(await file.text());if(!Array.isArray(d.clients)||!Array.isArray(d.appts)||!Array.isArray(d.fin)||!idsOk(d))throw Error()}catch(e){toast('Arquivo inválido ou incompatível.',true);return}finally{input.value=''}
  const hasPh=Array.isArray(d.photos),ph=hasPh?d.photos.filter(validPhoto):PH;delete d.photos;
  if(!await ask({title:'Substituir os dados atuais?',text:(hasPh?'Tudo será trocado pelo conteúdo do backup, inclusive as fotos.':'Tudo será trocado pelo conteúdo do backup. Ele não tem fotos, então as atuais serão mantidas.')+(Cloud.on?'\nA troca vale também para a nuvem e os outros aparelhos.':''),ok:'Substituir',danger:1}))return;

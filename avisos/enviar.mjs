@@ -12,9 +12,9 @@ const pub = (readFileSync(new URL('../app/config.js', import.meta.url), 'utf8').
 if (!pub) { console.log('Falta o campo vapid em app/config.js. Nada a fazer.'); process.exit(0); }
 
 // Importa só agora: sem os segredos, as dependências nem foram instaladas.
-const admin = (await import('firebase-admin')).default, webpush = (await import('web-push')).default;
-admin.initializeApp({ credential: admin.credential.cert(JSON.parse(sa)) });
-const db = admin.firestore();
+const { initializeApp, cert } = await import('firebase-admin/app'), { getFirestore } = await import('firebase-admin/firestore'), webpush = await import('web-push');
+let conta; try { conta = cert(JSON.parse(sa)); } catch { console.log('O segredo FIREBASE_SERVICE_ACCOUNT não tem o formato certo. Cole todo o conteúdo do arquivo .json.'); process.exit(1); } // não mostra o conteúdo no log, que é público
+const db = getFirestore(initializeApp({ credential: conta }));
 webpush.setVapidDetails('https://github.com/' + (process.env.GITHUB_REPOSITORY || 'meu-servico'), pub, priv);
 
 const snap = await db.collection('push').get();

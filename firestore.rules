@@ -1,22 +1,31 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    // Cada conta só lê e grava os próprios registros. Nada é apagado de verdade: exclusões viram uma marca.
+    // Só entra quem fez login com e-mail e senha. O que não aparece aqui (como pushlog) fica fechado para todos.
+    function logado() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'; }
+
     // Cadastro dos avisos no celular: um documento por aparelho, com o id uid.aparelho.
     // Só quem é dono escreve. Quem envia os avisos (o GitHub Actions) usa a conta de serviço, que não passa por estas regras.
     match /push/{id} {
-      allow get, delete: if request.auth != null && id.matches(request.auth.uid + '[.].+');
-      allow create, update: if request.auth != null && id.matches(request.auth.uid + '[.].+')
+      function meu() { return logado() && id.matches(request.auth.uid + '[.][A-Za-z0-9_-]{1,40}'); }
+      allow get, delete: if meu();
+      allow create, update: if meu()
         && request.resource.data.keys().hasOnly(['j'])
         && request.resource.data.j is string
         && request.resource.data.j.size() < 30000;
     }
+
+    // Cada conta só lê e grava os próprios registros. Nada é apagado de verdade: exclusões viram uma marca.
+    // O nome precisa ser lista~id e o conteúdo é OU o registro (j) OU a marca de excluído (del), sempre com a hora do servidor.
     match /users/{uid}/items/{item} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read: if logado() && request.auth.uid == uid;
+      allow create, update: if logado() && request.auth.uid == uid
+        && item.matches('(clients|appts|fin|quotes|equips|photos|prefs)~[A-Za-z0-9_-]{1,80}')
         && request.resource.data.keys().hasOnly(['j', 'del', 't'])
         && request.resource.data.t == request.time
-        && request.resource.data.get('j', '').size() < 950000;
+        && (('j' in request.resource.data && !('del' in request.resource.data)
+              && request.resource.data.j is string && request.resource.data.j.size() < 950000)
+          || ('del' in request.resource.data && !('j' in request.resource.data) && request.resource.data.del == true));
     }
   }
 }

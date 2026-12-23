@@ -1,5 +1,5 @@
 # Envia os avisos do Meu Serviço para os aparelhos que ativaram em Ajustes. Roda sozinho a cada 10 minutos.
-# Precisa dos segredos FIREBASE_SERVICE_ACCOUNT e VAPID_PRIVATE_KEY (veja PUBLICAR.md, passo 6). Sem eles, não faz nada.
+# Precisa dos segredos FIREBASE_SERVICE_ACCOUNT e VAPID_PRIVATE_KEY (veja PUBLICAR.md, "Avisos no celular"). Sem eles, não faz nada.
 name: Avisos
 on:
   schedule:
@@ -19,19 +19,22 @@ jobs:
   enviar:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-      FORCAR: ${{ inputs.forcar }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Conferir a lógica
         run: node avisos/montar.teste.mjs
       - name: Instalar dependências
-        if: ${{ env.FIREBASE_SERVICE_ACCOUNT != '' }}
-        run: npm install --omit=dev --no-audit --no-fund --prefix avisos
+        # Versões travadas no package-lock.json e sem rodar scripts de instalação de terceiros.
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix avisos
       - name: Enviar avisos
+        # Os segredos só existem neste passo, não durante a instalação.
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          FORCAR: ${{ inputs.forcar }}
         run: node avisos/enviar.mjs

@@ -79,7 +79,7 @@ const ok = (c, msg) => { if (!c) { falhas++; console.error('FALHOU: ' + msg); } 
   // Telas e janelas principais abrem sem erro
   for (const t of ['painel', 'agenda', 'os', 'clientes', 'orc', 'fin']) { await pg.evaluate(t => navTo(t), t); await pg.waitForTimeout(150); }
   for (const js of ["formSettings()", "pushHTML()", "openVersoes()", "warrList()", "formCashMove()", "openOS('aT')", "openOS('aO')", "formAppt()", "printQuote && 0"]) {
-    await pg.evaluate(js => { try { eval(js); } catch (e) { throw e; } const d = document.querySelector('dialog[open]'); if (d) d.close(); }, js);
+    await pg.evaluate(js); await pg.evaluate(() => { const d = document.querySelector('dialog[open]'); if (d) d.close(); });
   }
   ok(erros.length === 0, 'nenhum erro na tela' + (erros.length ? ': ' + erros.join(' | ') : ''));
 

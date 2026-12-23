@@ -12,7 +12,8 @@ Ele funciona no celular e no computador, pode ser instalado e abre sem internet.
 | `PUBLICAR.md` | Passo a passo para publicar e ligar a nuvem |
 | `.github/workflows/publicar.yml` | Publica o app no GitHub Pages |
 | `firebase.json`, `firestore.rules`, `firestore.indexes.json` | Configuração da nuvem |
-| `meu-servico-atualizado.html` | Versão antiga, sem nuvem. Serve só para exportar o backup |
+| `avisos/`, `.github/workflows/avisos.yml` | Servidor dos avisos no celular |
+| `tests/`, `.github/workflows/seguranca.yml` | Testes do app, das regras do banco e vigia de segurança semanal |
 
 ## Como começar
 
@@ -113,16 +114,6 @@ O "total faturado" soma os serviços concluídos, mesmo não pagos.
 
 Parcelas futuras só entram no saldo quando você toca em **Receber**. Se o cliente pagar antes, as parcelas que sobrarem são reduzidas ou removidas automaticamente. Parcelas mensais que cairiam num dia inexistente vão para o último dia do mês.
 
-## Atalhos do teclado
-
-| Tecla | O que faz |
-| --- | --- |
-| `Ctrl K` ou `/` | Busca OS, cliente, equipamento ou ação |
-| `N` | Cria um item na tela atual |
-| `1` a `6` | Troca de tela |
-| `Enter` | Salva o formulário |
-| `Esc` | Fecha a janela |
-
 ## Backup
 
 Em **Ajustes**, use **Exportar backup** para baixar um arquivo `.json`. Para recuperar os dados, use **Importar backup**.
@@ -146,16 +137,22 @@ A internet é usada para:
 
 Cada conta só acessa os próprios dados na nuvem. Quem administra o projeto no Firebase também consegue vê-los. O login protege a nuvem, mas não tranca o app: quem usar o aparelho desbloqueado vê os dados. Em aparelho de outra pessoa, use **Sair e apagar deste aparelho**.
 
+## Segurança
+
+- **Login e senha** ficam no Firebase Authentication, que guarda a senha embaralhada, limita tentativas e faz o link de redefinição expirar.
+- **Banco:** `firestore.rules` só deixa cada conta ler e gravar os próprios registros, no formato certo. Mudou o arquivo? Publique de novo no Firebase.
+- **App:** a política no topo do `index.html` (Content-Security-Policy) só permite falar com o Firebase e o ViaCEP. Serviço novo precisa entrar nela.
+- **Segredos** ficam só em **Settings > Secrets** do GitHub. O `apiKey` e a chave `vapid` do `config.js` são públicos por natureza.
+- **Vigia:** toda segunda, o GitHub procura segredos no histórico, dependências com falha, ataca as regras num simulador e tenta entrar no banco sem login. Se algo falhar, chega um e-mail.
+
 ## Limitações atuais
 
 - Uma conta por pessoa. Não há equipe com permissões diferentes.
 - O plano grátis do Firebase tem limite diário de leituras e gravações, e 1 GB no total.
-- Não avisa sobre compromissos: não há notificações.
 - Os textos e assinaturas têm limite de cerca de 5 MB por aparelho. As fotos ficam separadas e usam o espaço do aparelho.
 - O WhatsApp usa o código do Brasil (55).
 - As mensagens de WhatsApp abrem prontas, mas é você quem envia.
 - Não guarde senhas de clientes: os dados não são protegidos.
-- Os avisos só aparecem com o aplicativo aberto.
 - Excluir um cliente apaga tudo que está ligado a ele, inclusive lançamentos financeiros.
 
 ## Para quem vai mexer no código

@@ -31,18 +31,39 @@ export function texto(items, hoje) {
   return p.length ? { title: 'Meu Serviço', body: p.join('\n'), tag: 'ms-aviso', url: './' } : null;
 }
 
+// Endereços oficiais de notificação (Google, Apple, Mozilla, Microsoft). O cadastro vem de fora: nada além disto é chamado.
+export function destinoOk(u) {
+  try { const x = new URL(u); return x.protocol === 'https:' && !x.port && !x.username && (x.hostname === 'fcm.googleapis.com' || x.hostname === 'updates.push.services.mozilla.com' || /\.(push\.apple\.com|notify\.windows\.com)$/.test(x.hostname)); }
+  catch { return false; }
+}
+const curto = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').slice(0, n) : '';
+// Lê os cadastros. A conta (uid) e o id vêm SEMPRE do nome do documento, que as regras do banco garantem;
+// o conteúdo é escrito pelo aparelho e não pode dizer de quem ele é. Só passam os campos conhecidos, já conferidos.
+function ler(docs) {
+  const out = [];
+  for (const d of docs) {
+    let j; try { j = JSON.parse(d.j); } catch { continue; }
+    const m = /^([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{1,40})$/.exec(d.id), s = j && j.sub;
+    if (!m || !s || !s.keys || typeof s.keys.p256dh !== 'string' || typeof s.keys.auth !== 'string' || !destinoOk(s.endpoint)) continue;
+    const items = (Array.isArray(j.items) ? j.items : []).slice(0, 200).filter(i => i && typeof i === 'object' && /^\d{4}-\d\d-\d\d$/.test(i.d) && ['ag', 'rc', 'gv', 'oq'].includes(i.k))
+      .map(i => ({ k: i.k, d: i.d, t: /^\d\d:\d\d$/.test(i.t) ? i.t : '', n: curto(i.n, 60) || 'Cliente', v: Number.isFinite(Number(i.v)) ? Number(i.v) : 0 }));
+    out.push({ id: d.id, uid: m[1], sub: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, hour: j.hour, tz: curto(j.tz, 60) || 'America/Sao_Paulo', u: Number(j.u) || 0, q: Number(j.q) || 0, items });
+  }
+  return out;
+}
+
 // docs: [{id:'uid.aparelho', j:'<json>'}]. enviados: {id: 'AAAA-MM-DD'}.
 // Cada aparelho recebe no horário que escolheu (e até 2 horas depois, se o agendador atrasar), no máximo uma vez por dia.
 // A lista vem do aparelho que a atualizou por último.
 export function planejar(docs, agora, enviados = {}, forcar = false) {
-  const lidos = docs.map(d => { try { return { id: d.id, uid: d.id.split('.')[0], ...JSON.parse(d.j) }; } catch { return null; } }).filter(x => x && x.sub && x.sub.endpoint && x.sub.keys);
+  const lidos = ler(docs);
   const novo = {};
   lidos.forEach(x => { if (!novo[x.uid] || (x.u || 0) > (novo[x.uid].u || 0)) novo[x.uid] = x; });
   const out = [];
   for (const x of lidos) {
     const { dia, hora } = agoraEm(agora, x.tz), h = Number.isInteger(x.hour) ? x.hour : 8;
     if (!forcar && (hora < h || hora > h + 2 || enviados[x.id] === dia)) continue;
-    const t = texto(Array.isArray(novo[x.uid].items) ? novo[x.uid].items.filter(i => i && typeof i.d === 'string' && typeof i.k === 'string') : [], dia);
+    const t = texto(novo[x.uid].items, dia);
     if (t) out.push({ id: x.id, dia, sub: x.sub, payload: t });
   }
   return out;
@@ -50,7 +71,7 @@ export function planejar(docs, agora, enviados = {}, forcar = false) {
 
 // Pedido de teste: qualquer aparelho do mesmo usuário grava q (hora do pedido) no seu cadastro.
 export function testes(docs, agora, vistos = {}) {
-  const lidos = docs.map(d => { try { return { id: d.id, uid: d.id.split('.')[0], ...JSON.parse(d.j) }; } catch { return null; } }).filter(x => x && x.sub && x.sub.endpoint && x.sub.keys);
+  const lidos = ler(docs);
   const q = {};
   lidos.forEach(x => { const n = Number(x.q) || 0; if (n && n > (q[x.uid] || 0)) q[x.uid] = n; });
   const out = [];

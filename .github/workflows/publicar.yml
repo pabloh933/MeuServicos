@@ -5,10 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Mínimo por padrão; só o trabalho que publica recebe permissão para publicar.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Evita publicações simultâneas
 concurrency:
@@ -16,9 +15,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publicar:
+  # Testes num trabalho separado: programas baixados da internet não ficam perto da permissão de publicar.
+  # Se a instalação do navegador de teste falhar, a publicação segue; se um teste falhar, não publica.
+  testar:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Preparar navegador de teste
+        id: pw
+        continue-on-error: true
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Testes rápidos do app
+        if: steps.pw.outcome == 'success'
+        run: node tests/smoke.js
+      - name: Testes de segurança do app
+        if: steps.pw.outcome == 'success'
+        run: node tests/seguranca.js
+
+  publicar:
+    needs: testar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
 
     environment:
       name: github-pages
@@ -27,7 +53,9 @@ jobs:
     steps:
       # 1. Baixar o projeto
       - name: Baixar repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       # 2. Validar Firebase
       - name: Validar configuração Firebase
@@ -44,18 +72,6 @@ jobs:
 
           echo "Firebase validado com sucesso."
 
-      # 2b. Testes rápidos (se a instalação do navegador de teste falhar, a publicação segue; se um teste falhar, não publica)
-      - name: Preparar navegador de teste
-        id: pw
-        continue-on-error: true
-        run: |
-          npm install --no-save playwright@1.49.1
-          npx playwright install --with-deps chromium
-
-      - name: Testes rápidos do app
-        if: steps.pw.outcome == 'success'
-        run: node tests/smoke.js
-
       # 3. Atualizar versão
       - name: Atualizar versão do sistema
         run: |
@@ -69,18 +85,18 @@ jobs:
 
       # 4. Configurar Pages
       - name: Configurar GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
       # 5. Preparar arquivos
       - name: Preparar arquivos do site
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: app
 
       # 6. Primeira publicação
       - name: Publicar - tentativa 1
         id: deploy1
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         continue-on-error: true
 
       # 7. Segunda tentativa
@@ -91,7 +107,7 @@ jobs:
       - name: Publicar - tentativa 2
         id: deploy2
         if: steps.deploy1.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         continue-on-error: true
 
       # 8. Terceira tentativa
@@ -102,7 +118,7 @@ jobs:
       - name: Publicar - tentativa 3
         id: deploy3
         if: steps.deploy2.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
       # 9. Verificar publicação
       - name: Verificar disponibilidade do site

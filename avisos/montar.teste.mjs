@@ -1,7 +1,7 @@
 // Rode com: node avisos/montar.teste.mjs
 import assert from 'node:assert/strict';
-import { agoraEm, maisDia, texto, planejar, testes } from './montar.mjs';
-const sub = { endpoint: 'https://x/y', keys: { p256dh: 'a', auth: 'b' } };
+import { agoraEm, maisDia, texto, planejar, testes, destinoOk } from './montar.mjs';
+const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'a', auth: 'b' } };
 const it = [
   { k: 'ag', d: '2026-12-11', t: '14:00', n: 'Rosana' }, { k: 'ag', d: '2026-12-11', t: '09:30', n: 'Sergio' }, { k: 'ag', d: '2026-12-12', t: '10:00', n: 'Leila' },
   { k: 'rc', d: '2026-12-09', v: 200, n: 'Diogo' }, { k: 'rc', d: '2026-12-11', v: 50.5, n: 'Rosy' }, { k: 'rc', d: '2026-12-20', v: 999, n: 'Futuro' },
@@ -34,4 +34,16 @@ assert.equal(testes([dq('u1.a', agoraMs - 6e4), doc('u1.b', {}), doc('u2.c', {})
 assert.equal(testes([dq('u1.a', agoraMs - 6e4)], quando, { u1: agoraMs - 6e4 }).length, 0);
 assert.equal(testes([dq('u1.a', agoraMs - 6e4)], quando, { u1: agoraMs - 2e5 }).length, 1);
 assert.equal(testes([dq('u1.a', agoraMs - 7 * 36e5)], quando).length, 0);
+
+// Segurança: um cadastro não pode se passar por outra conta, nem mandar o servidor chamar outro endereço, nem derrubar os avisos dos demais.
+const vitima = doc('vitima.a', { u: 100 }), fora = e => ({ endpoint: e, keys: { p256dh: 'a', auth: 'b' } });
+const golpe = planejar([vitima, doc('invasor.b', { uid: 'vitima', id: 'vitima.a', u: 1, items: [] })], quando);
+assert.deepEqual(golpe.map(x => x.id), ['vitima.a']);
+const falso = planejar([vitima, doc('invasor.b', { uid: 'vitima', u: 999, items: [{ k: 'ag', d: '2026-12-11', n: 'GOLPE' }] })], quando).find(x => x.id === 'vitima.a');
+assert.ok(!falso.payload.body.includes('GOLPE'));
+assert.equal(testes([doc('invasor.b', { uid: 'vitima', q: agoraMs - 6e4 }), vitima], quando).filter(x => x.id === 'vitima.a').length, 0);
+for (const e of ['https://invasor.example/x', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.invasor.example/x', 'https://a@fcm.googleapis.com/x', 'https://169.254.169.254/x', 'https://xpush.apple.com/x', 'nada', null]) assert.equal(destinoOk(e), false, String(e));
+for (const e of ['https://web.push.apple.com/QAbc', 'https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-by3p.notify.windows.com/w/?token=x']) assert.equal(destinoOk(e), true, e);
+assert.equal(planejar([vitima, doc('i.b', { sub: fora('https://invasor.example/x') })], quando).length, 1);
+assert.equal(planejar([vitima, doc('i.b', { items: [{ k: 'ag', d: '2026-12-11', t: 5, n: {} }, { k: 'ag', d: '2026-12-11', t: 6, n: 'b' }, { k: 'gv', d: 7 }, null] }), { id: 'i.c', j: 'null' }, { id: 'a/b/c.d', j: vitima.j }], quando).filter(x => x.id === 'vitima.a').length, 1);
 console.log('ok');

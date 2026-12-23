@@ -267,11 +267,15 @@ const Cloud = (() => {
     const n = pendingKeys().length, p = n ? plural(n, 'alteração a enviar', 'alterações a enviar') : '';
     return { ok: [n ? p : 'Sincronizado', 'cloud', 'ok'], sync: ['Sincronizando…', 'cloud', 'go'], wait: ['Aguardando a janela fechar', 'cloud', 'go'], offline: ['Sem internet' + (p ? ': ' + p : ''), 'cloudoff', 'warn'], login: ['Entre de novo', 'cloudoff', 'bad'], disk: ['Sem espaço no aparelho', 'cloudoff', 'bad'], quota: ['Limite diário da nuvem', 'cloudoff', 'warn'], error: ['Falha ao sincronizar', 'cloudoff', 'bad'], off: ['Conectando…', 'cloud', 'go'] }[state];
   }
-  async function wipeLocal() {
-    if (!await ask({ title: 'Apagar os dados deste aparelho?', text: 'A conta na nuvem não será alterada. Exporte um backup antes se houver algo que só existe aqui.', ok: 'Apagar', danger: 1 })) return;
-    dead = true; clearTimeout(timer); clearTimeout(quick); localStorage.removeItem('ms_data'); localStorage.removeItem('ms_photos'); localStorage.removeItem('ms_auth');
+  // Apaga tudo que o app guardou neste aparelho, inclusive a cópia de dados corrompidos e o cadastro dos avisos.
+  async function eraseAll() {
+    dead = true; Object.keys(localStorage).filter(k => k.startsWith('ms_')).forEach(k => localStorage.removeItem(k));
     await Local.tx('photos', 'readwrite', s => { s.clear(); }); await Local.tx('kv', 'readwrite', s => { s.clear(); });
     dirty = false; location.reload();
+  }
+  async function wipeLocal() {
+    if (!await ask({ title: 'Apagar os dados deste aparelho?', text: 'A conta na nuvem não será alterada. Exporte um backup antes se houver algo que só existe aqui.', ok: 'Apagar', danger: 1 })) return;
+    clearTimeout(timer); clearTimeout(quick); await pushStop(); await eraseAll();
   }
   function paint() {
     const [t, i, c] = info();
@@ -314,12 +318,9 @@ const Cloud = (() => {
     if (!r) return;
     if (r === 'alt' && lost && !await ask({ title: 'Apagar mesmo assim?', text: 'As alterações não enviadas serão perdidas para sempre.', ok: 'Apagar', cancel: 'Voltar', danger: 1 })) return;
     clearTimeout(timer); clearTimeout(quick); if (busy) await busy; clearTimeout(timer);
-    auth = null; token = null; localStorage.removeItem('ms_auth');
-    if (r === 'alt') {
-      dead = true; localStorage.removeItem('ms_data'); localStorage.removeItem('ms_photos');
-      await Local.tx('photos', 'readwrite', s => { s.clear(); }); await Local.tx('kv', 'readwrite', s => { s.clear(); });
-      dirty = false; location.reload(); return;
-    }
+    await pushStop();
+    auth = null; token = null; tokenEnd = 0; localStorage.removeItem('ms_auth');
+    if (r === 'alt') { await eraseAll(); return; }
     set('off'); render();
   }
   function start() {
