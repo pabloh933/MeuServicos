@@ -96,7 +96,7 @@ jobs:
       # 6. Primeira publicação
       - name: Publicar - tentativa 1
         id: deploy1
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         continue-on-error: true
 
       # 7. Segunda tentativa
@@ -107,7 +107,7 @@ jobs:
       - name: Publicar - tentativa 2
         id: deploy2
         if: steps.deploy1.outcome == 'failure'
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         continue-on-error: true
 
       # 8. Terceira tentativa
@@ -118,7 +118,7 @@ jobs:
       - name: Publicar - tentativa 3
         id: deploy3
         if: steps.deploy2.outcome == 'failure'
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
       # 9. Verificar publicação
       - name: Verificar disponibilidade do site
