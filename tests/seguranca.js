@@ -19,7 +19,7 @@ const BASE = {
   appts: ['pending', 'diag', 'part', 'approval', 'ready', 'done', 'cancel'].map((status, i) => ({ id: 'a' + i, os: i + 1, clientId: 'c1', equipId: 'e1', service: 'Serviço', date: dia(i === 5 ? -80 : 0), time: '10:00', dur: 60, mode: 'onsite', status, done: status === 'done', doneDate: status === 'done' ? dia(-80) : '', warrantyDays: 90, value: 200, items: it, note: 'n', problem: 'p', diag: 'd', solution: 's', cond: 'c', acc: 'a', spent: '1h', wipe: 'x' })),
   fin: [{ id: 'f1', type: 'in', desc: 'd', value: 50, date: dia(0), apptId: 'a5', clientId: 'c1', pay: 'cash', cat: 'Outros' }, { id: 'f2', type: 'out', desc: 'd', value: 9, date: dia(0), apptId: 'a0', pay: 'other', cat: 'Outros' }, { id: 'f3', type: 'in', desc: 'd', value: 80, date: dia(-3), pend: true, apptId: 'a5', clientId: 'c1', pay: 'other' }, { id: 'f4', type: 'in', desc: 'd', value: 5, date: dia(0), mv: true, xf: 'f4', pay: 'cash' }],
   quotes: ['open', 'ok', 'no'].map((status, i) => ({ id: 'q' + i, clientId: 'c1', title: 'Orçamento', date: dia(-9), sent: dia(-9), valid: dia(9), status, items: it, disc: 5, discType: '%', note: 'n', warr: 90 })),
-  meta: { biz: 'Empresa', pix: 'chave', warranty: 90, quoteValid: 15, followUp: 3, off: [dia(1)], doc: '1', addr: 'Rua', tel: '1', mail: 'a@b.c', logo: '', nav: 'waze', nextOs: 99, lastBackup: dia(-20), osView: 'board' },
+  meta: { biz: 'Empresa', pix: 'chave', warranty: 90, quoteValid: 15, followUp: 3, off: [dia(1)], doc: '1', addr: 'Rua', tel: '1', mail: 'a@b.c', logo: '', nav: 'waze', nextOs: 99, lastBackup: dia(-20), osView: 'board', dias: { [dia(0)]: { c: 5 } } },
 };
 
 (async () => {
@@ -45,7 +45,7 @@ const BASE = {
         for (const x of S.appts) for (const f of [openOS, editAppt, photos, formReceive, i => signOS(i, 'sigIn'), printOS, receipt]) vai(() => f(x.id));
         for (const f of [clientDetail, formClient, formAppt, formEquip]) vai(() => f('c1'));
         for (const x of S.quotes) for (const f of [formQuote, printQuote]) vai(() => f(x.id));
-        for (const f of [() => equipDetail('e1'), formFin, () => formExpense('a0'), formSettings, warrList, formCashCheck, formCashMove, openCmd]) vai(f);
+        for (const f of [() => equipDetail('e1'), formFin, () => formExpense('a0'), formSettings, warrList, formCashCheck, formCashMove, formBal, openCmd]) vai(f);
         await new Promise(r => setTimeout(r, 40)); if (__x.length) achou.add('EXECUTOU');
       }
       return [...achou];

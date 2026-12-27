@@ -95,6 +95,20 @@ const ok = (c, msg) => { if (!c) { falhas++; console.error('FALHOU: ' + msg); } 
   await pg.evaluate(() => { const q = $('#qDT'); q.value = '%'; q.dispatchEvent(new Event('change')); }); await pg.click('#qD'); await pg.keyboard.type('10'); ok(await pg.inputValue('#qD') === '10' && await pg.evaluate(() => num('#qD')) === 10, 'desconto de 10% continua 10');
   await pg.evaluate(() => { dirty = false; closeSheet(); });
 
+  // Balancete do dia
+  const bl = await pg.evaluate(() => {
+    const guarda = JSON.stringify(S.fin), T = today(), o = addDays(T, -1), f = (type, value, date, pay, x) => ({ id: uid() + Math.random().toString(36).slice(2, 6), type, desc: 'x', value, date, pay, ...x });
+    S.fin = [f('in', 500, o, 'cash'), f('in', 300, o, 'pix'), f('in', 200, T, 'cash'), f('out', 50.5, T, 'cash'), f('out', 80, T, 'card'), f('in', 999, T, 'cash', { pend: true }), f('out', 100, T, 'cash', { mv: true, xf: 't' }), f('in', 100, T, 'bank', { mv: true, xf: 't' })];
+    formBal(); const r = balOf(T), poe = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('input')); }, tx = () => $('#bRes').textContent;
+    const out = { c: r.c, b: r.b, igual: r.c.fim === cashBal() && r.b.fim === bankBal(), ontem: balOf(o).c.fim };
+    poe('#bC', '549,50'); out.bateu = /Dinheiro: bateu/.test(tx()); poe('#bB', '330,00'); out.sobra = /Conta: sobram R\$\s?10,00/.test(tx()); out.chip = balChip(T);
+    balAcerto('b'); out.depois = /Conta: bateu/.test(tx()) && bankBal() === 330; out.chip2 = balChip(T);
+    poe('#bC', '0,00'); out.zero = balCont(T, 'c') === 0 && /faltam/.test(tx()); poe('#bC', ''); poe('#bB', ''); out.limpo = !S.meta.dias[T];
+    closeSheet(); S.fin = JSON.parse(guarda); save(); return out;
+  });
+  ok(bl.c.ini === 500 && bl.c.ent === 200 && bl.c.sai === 50.5 && bl.c.mov === -100 && bl.c.fim === 549.5 && bl.b.fim === 320 && bl.ontem === 500 && bl.igual, 'balancete soma certo e fecha com o saldo do app');
+  ok(bl.bateu && bl.sobra && /Diferen/.test(bl.chip) && bl.depois && /Bateu/.test(bl.chip2) && bl.zero && bl.limpo, 'balancete diz se bateu, mostra a diferença e lança o acerto');
+
   // Telas e janelas principais abrem sem erro
   for (const t of ['painel', 'agenda', 'os', 'clientes', 'orc', 'fin']) { await pg.evaluate(t => navTo(t), t); await pg.waitForTimeout(150); }
   for (const js of ["formSettings()", "pushHTML()", "openVersoes()", "warrList()", "formCashMove()", "openOS('aT')", "openOS('aO')", "formAppt()", "printQuote && 0"]) {
