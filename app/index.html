@@ -260,7 +260,7 @@ const plain=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase
 const byId=(l,id)=>l.find(x=>x.id===id);
 const client=id=>byId(S.clients,id)||{};
 const cname=id=>client(id).name||'Cliente removido';
-const STATUS={pending:'Agendado',diag:'Em diagnóstico',part:'Esperando peça',approval:'Esperando aprovação',ready:'Pronto para retirar',done:'Concluído',cancel:'Cancelado'};
+const STATUS={pending:'Agendado',diag:'Em diagnóstico',part:'Esperando receber',approval:'Esperando aprovação',ready:'Pronto para retirar',done:'Concluído',cancel:'Cancelado'};
 const STCOLOR={pending:'blue',diag:'blue',part:'orange',approval:'orange',ready:'green',done:'green',cancel:''};
 const MODES={onsite:'No cliente',remote:'Remoto',shop:'Na bancada'};
 const DURS=[15,30,45,60,90,120,180,240,360,480];
@@ -1413,6 +1413,7 @@ function applyTheme(){const t=S.meta.theme,dark=t==='dark'||(t!=='light'&&matchM
 function keepSettings(){Object.assign(S.meta,{nav:$('#sNav').value,biz:val('#sB'),pix:val('#sP'),doc:val('#sDoc'),addr:val('#sAddr'),tel:val('#sTel'),mail:val('#sMail'),theme:$('#sT').value,warranty:int('#sW',0,3650,90),quoteValid:int('#sQ',1,365,15),followUp:int('#sF',1,365,3)});save();applyTheme()}
 /* HISTÓRICO DE VERSÕES: para lançar uma nova, copie um bloco, cole NO TOPO e edite. O primeiro da lista é a versão atual. */
 const VERSOES=[
+ {v:'3.6',d:'27/12/2026',m:['Fila de OS: a situação "Esperando peça" agora se chama "Esperando receber"']},
  {v:'3.5',d:'27/12/2026',m:['Ao salvar e fechar uma janela, o botão azul não estica mais até o topo da tela']},
  {v:'3.4',d:'26/12/2026',m:['Saldo geral agora é sempre dinheiro + conta: antes ele não contava os acertos de saldo. Os acertos aparecem ao lado das entradas e dos gastos, para a conta fechar']},
  {v:'3.3',d:'26/12/2026',m:['Balancete do dia: mostra o saldo anterior, quando foi a última conferência e se ela bateu; o histórico mostra com quanto cada dia terminou']},
