@@ -115,6 +115,16 @@ const ok = (c, msg) => { if (!c) { falhas++; console.error('FALHOU: ' + msg); } 
 
   ok(bl.sem && bl.antOk && bl.antDif && bl.corr, 'saldo anterior mostra a última conferência, avisa a diferença e o acerto passa para o dia seguinte');
 
+  // Saldo geral: painel, Financeiro e gráfico batem com dinheiro + conta, mesmo com acertos e transferências
+  const sg2 = await pg.evaluate(() => {
+    const guarda = JSON.stringify(S.fin), T = today(), n = t => toNum(t) * (/[−-]/.test(t) ? -1 : 1), L = [['in', 100.1, 'cash'], ['out', 30.05, 'pix'], ['out', 4.76, 'bank', { mv: true, adj: 1 }], ['out', 20, 'cash', { mv: true, xf: 'k' }], ['in', 20, 'bank', { mv: true, xf: 'k' }], ['in', 500, 'pix', { pend: true }]];
+    S.fin = L.map(([type, value, pay, x], i) => ({ id: 'g' + i, type, value, pay, desc: 'x', date: T, ...x }));
+    go('fin'); const k = [...document.querySelectorAll('#app .kpi')][0].querySelectorAll('b'), v = [...k].map(b => n(b.textContent)); go('painel');
+    const r = { v, soma: cents(cashBal() + bankBal()), graf: areaData()[29].v, painel: document.querySelector('#app .tile.full').textContent.includes('65,29') };
+    S.fin = JSON.parse(guarda); save(); return r;
+  });
+  ok(sg2.soma === 65.29 && sg2.v[0] === 65.29 && sg2.graf === 65.29 && sg2.painel && Math.abs(sg2.v[1] - sg2.v[2] + sg2.v[3] - sg2.v[0]) < .001, 'saldo geral = dinheiro + conta = entradas - gastos + acertos ' + JSON.stringify(sg2));
+
   // Telas e janelas principais abrem sem erro
   for (const t of ['painel', 'agenda', 'os', 'clientes', 'orc', 'fin']) { await pg.evaluate(t => navTo(t), t); await pg.waitForTimeout(150); }
   for (const js of ["formSettings()", "pushHTML()", "openVersoes()", "warrList()", "formCashMove()", "openOS('aT')", "openOS('aO')", "formAppt()", "printQuote && 0"]) {
