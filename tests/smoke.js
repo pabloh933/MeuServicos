@@ -125,6 +125,17 @@ const ok = (c, msg) => { if (!c) { falhas++; console.error('FALHOU: ' + msg); } 
   });
   ok(sg2.soma === 65.29 && sg2.v[0] === 65.29 && sg2.graf === 65.29 && sg2.painel && Math.abs(sg2.v[1] - sg2.v[2] + sg2.v[3] - sg2.v[0]) < .001, 'saldo geral = dinheiro + conta = entradas - gastos + acertos ' + JSON.stringify(sg2));
 
+  // Fechar a janela: durante a animação, o rodapé e o botão mantêm o tamanho
+  for (const [w, h] of [[1200, 900], [390, 844]]) {
+    await pg.setViewportSize({ width: w, height: h });
+    const fx = await pg.evaluate(async () => {
+      editAppt('aO'); await new Promise(r => setTimeout(r, 700)); const b = $('#saveAppt'), hh = () => b.offsetHeight, a = hh(); closeSheet();
+      const v = []; for (let i = 0; i < 14; i++) { await new Promise(r => requestAnimationFrame(r)); if (getComputedStyle($('#sheet')).display !== 'none') v.push(hh()); } await new Promise(r => setTimeout(r, 500)); return { a, max: Math.max(0, ...v), n: v.length };
+    });
+    ok(fx.n > 3 && fx.max === fx.a, 'botão não estica ao fechar a janela em ' + w + ' px ' + JSON.stringify(fx));
+  }
+  await pg.setViewportSize({ width: 1280, height: 800 });
+
   // Telas e janelas principais abrem sem erro
   for (const t of ['painel', 'agenda', 'os', 'clientes', 'orc', 'fin']) { await pg.evaluate(t => navTo(t), t); await pg.waitForTimeout(150); }
   for (const js of ["formSettings()", "pushHTML()", "openVersoes()", "warrList()", "formCashMove()", "openOS('aT')", "openOS('aO')", "formAppt()", "printQuote && 0"]) {
