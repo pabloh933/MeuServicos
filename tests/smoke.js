@@ -104,10 +104,16 @@ const ok = (c, msg) => { if (!c) { falhas++; console.error('FALHOU: ' + msg); } 
     poe('#bC', '549,50'); out.bateu = /Dinheiro: bateu/.test(tx()); poe('#bB', '330,00'); out.sobra = /Conta: sobram R\$\s?10,00/.test(tx()); out.chip = balChip(T);
     balAcerto('b'); out.depois = /Conta: bateu/.test(tx()) && bankBal() === 330; out.chip2 = balChip(T);
     poe('#bC', '0,00'); out.zero = balCont(T, 'c') === 0 && /faltam/.test(tx()); poe('#bC', ''); poe('#bB', ''); out.limpo = !S.meta.dias[T];
+    out.sem = /Nenhum dia anterior/.test($('#sheet').textContent);
+    S.meta.dias = { [o]: { c: 500 } }; formBal(); const A = () => $('#sheet .bal').nextElementSibling.textContent; out.antOk = /contou R\$\s?500,00/.test(A()) && /Bateu/.test(A()) && !/continua/.test(A());
+    S.meta.dias = { [o]: { c: 480 } }; formBal(); out.antDif = /Diferença R\$\s?20,00/.test(A()) && /continua/.test(A());
+    formBal(o); balAcerto('c'); out.corr = balOf(T).c.ini === 480 && /Bateu/.test(balChip(o)); S.meta.dias = {};
     closeSheet(); S.fin = JSON.parse(guarda); save(); return out;
   });
   ok(bl.c.ini === 500 && bl.c.ent === 200 && bl.c.sai === 50.5 && bl.c.mov === -100 && bl.c.fim === 549.5 && bl.b.fim === 320 && bl.ontem === 500 && bl.igual, 'balancete soma certo e fecha com o saldo do app');
   ok(bl.bateu && bl.sobra && /Diferen/.test(bl.chip) && bl.depois && /Bateu/.test(bl.chip2) && bl.zero && bl.limpo, 'balancete diz se bateu, mostra a diferença e lança o acerto');
+
+  ok(bl.sem && bl.antOk && bl.antDif && bl.corr, 'saldo anterior mostra a última conferência, avisa a diferença e o acerto passa para o dia seguinte');
 
   // Telas e janelas principais abrem sem erro
   for (const t of ['painel', 'agenda', 'os', 'clientes', 'orc', 'fin']) { await pg.evaluate(t => navTo(t), t); await pg.waitForTimeout(150); }
