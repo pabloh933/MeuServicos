@@ -76,6 +76,25 @@ const ok = (c, msg) => { if (!c) { falhas++; console.error('FALHOU: ' + msg); } 
   });
   ok(rt.aberto && rt.url && !rt.remoto && !rt.semEndereco, 'botão Rota na agenda aparece só quando faz sentido');
 
+  // Valores: a vírgula entra sozinha ao digitar; apagar esvazia; colar é lido inteiro; desconto em % não é tratado como dinheiro
+  await pg.evaluate(() => formExpense('aO')); await pg.waitForTimeout(200);
+  const V = () => pg.inputValue('#xValue'), passos = [];
+  await pg.click('#xValue'); for (const c of '15000') { await pg.keyboard.type(c); passos.push(await V()); }
+  ok(passos.join(' ') === '0,01 0,15 1,50 15,00 150,00', 'vírgula automática ao digitar (' + passos.join(' ') + ')');
+  for (let i = 0; i < 6; i++) await pg.keyboard.press('Backspace'); ok(await V() === '', 'apagar deixa o campo vazio');
+  await pg.keyboard.type('1234567'); await pg.keyboard.press('ArrowLeft'); await pg.keyboard.press('Backspace'); ok(await V() === '1.234,57', 'apagar no meio mantém o resto (' + await V() + ')');
+  await pg.fill('#xValue', ''); await pg.keyboard.type('80,00'); ok(await V() === '80,00', 'digitar com vírgula também funciona (' + await V() + ')');
+  const cola = await pg.evaluate(() => { const e = $('#xValue'); e.value = '150'; e.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' })); return e.value; }); ok(cola === '150,00', 'colar 150 vira 150,00');
+  // Forma de pagamento do gasto: aparece na OS, dá para trocar e o saldo acompanha
+  await pg.fill('#xDesc', 'Cabo'); await pg.click('#saveExp'); await pg.waitForTimeout(300);
+  const pg1 = await pg.evaluate(() => { openOS('aO'); const b0 = cashBal(), f = expOf('aO')[0], sl = document.querySelector('#sheet .psel select'), a = document.querySelector('#sheet .psel .st').textContent; sl.value = 'cash'; sl.dispatchEvent(new Event('change')); return { a, b: document.querySelector('#sheet .psel .st').textContent, pay: f.pay, dif: cashBal() - b0, v: f.value }; });
+  ok(pg1.a === 'Pix' && pg1.b === 'Dinheiro' && pg1.pay === 'cash' && pg1.dif === -pg1.v, 'gasto mostra e troca a forma de pagamento ' + JSON.stringify(pg1));
+  await pg.evaluate(() => { closeSheet(); formQuote(); }); await pg.waitForTimeout(200);
+  await pg.fill('#qI [data-k=d]', 'Item'); await pg.click('#qI [data-k=v]'); await pg.keyboard.type('10055');
+  ok(/100,55/.test(await pg.textContent('#qSum .b')), 'total acompanha o valor já com a vírgula');
+  await pg.evaluate(() => { const q = $('#qDT'); q.value = '%'; q.dispatchEvent(new Event('change')); }); await pg.click('#qD'); await pg.keyboard.type('10'); ok(await pg.inputValue('#qD') === '10' && await pg.evaluate(() => num('#qD')) === 10, 'desconto de 10% continua 10');
+  await pg.evaluate(() => { dirty = false; closeSheet(); });
+
   // Telas e janelas principais abrem sem erro
   for (const t of ['painel', 'agenda', 'os', 'clientes', 'orc', 'fin']) { await pg.evaluate(t => navTo(t), t); await pg.waitForTimeout(150); }
   for (const js of ["formSettings()", "pushHTML()", "openVersoes()", "warrList()", "formCashMove()", "openOS('aT')", "openOS('aO')", "formAppt()", "printQuote && 0"]) {
